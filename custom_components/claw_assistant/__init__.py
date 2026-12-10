@@ -20,6 +20,13 @@ from .const import (
     DASHBOARD_PANEL_URL, DASHBOARD_PANEL_ICON, DASHBOARD_PANEL_TITLE,
 )
 from .runtime.hooks.patches import early_patch_intents
+# SECURITY: no longer called at import time. Patching HA's conversation
+# internals during module import ran before async_setup_entry, so it was
+# outside every _safe_patch() guard and had no unload path — a broken
+# DefaultAgent patch outlived the integration until an HA restart.
+# patch_local_intents() does the same work inside the setup phase and is
+# reverted by unpatch_local_intents(); this call is now a logged no-op and
+# kept only so the import line stays valid.
 early_patch_intents()
 from .runtime import (
     async_setup_runtime,

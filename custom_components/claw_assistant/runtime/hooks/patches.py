@@ -185,57 +185,24 @@ _ALLOWED_INTENTS = {
 
 
 def early_patch_intents() -> None:
-    from homeassistant.components import conversation as conv_module
-    from homeassistant.components.conversation.default_agent import DefaultAgent
+    """Deprecated no-op, kept only so old imports keep working.
 
-    if hasattr(conv_module, _EARLY_PATCH_DONE):
-        return
+    This used to monkeypatch `conversation.async_handle_intents` and
+    `DefaultAgent.async_recognize_intent` at *module import time* — i.e. before
+    `async_setup_entry` runs, so `_safe_patch()` could never guard it. It also
+    had no unload path for either patch, which meant the narrowed
+    `DefaultAgent` intent whitelist stayed installed on HA's own built-in agent
+    after the integration was removed, until Home Assistant was restarted.
 
-    original = conv_module.async_handle_intents
-
-    async def _early_patched_async_handle_intents(
-        hass,
-        user_input,
-        chat_log,
-        *,
-        intent_filter=None,
-    ):
-        text = getattr(user_input, "text", "") or ""
-        if len(text) > 200:
-            return None
-
-        def combined_filter(result):
-            intent_name = getattr(result.intent, "name", "") if result.intent else ""
-            if intent_name not in _ALLOWED_INTENTS:
-                return True
-            if intent_filter is not None:
-                return intent_filter(result)
-            return False
-
-        return await original(hass, user_input, chat_log, intent_filter=combined_filter)
-
-    conv_module.async_handle_intents = _early_patched_async_handle_intents
-    setattr(conv_module, _EARLY_PATCH_DONE, original)
-
-    original_recognize = DefaultAgent.async_recognize_intent
-
-    async def _patched_recognize_intent(self, user_input, strict_intents_only=False):
-        text = getattr(user_input, "text", "") or ""
-        if len(text) > 200:
-            return None
-        result = await original_recognize(self, user_input, strict_intents_only)
-        if result is None:
-            return None
-        intent_name = getattr(result.intent, "name", "") if result.intent else ""
-        if intent_name not in _ALLOWED_INTENTS:
-            return None
-        return result
-
-    DefaultAgent.async_recognize_intent = _patched_recognize_intent
-
-    LOGGER.info("Early intent patch installed (allows %d intents)", len(_ALLOWED_INTENTS))
-_INTENTS_DOWNGRADE_DONE = "_ha_crack_intents_downgrade_done"
-_INTENTS_DOWNGRADE_TARGET = "home-assistant-intents==2026.3.3"
+    `patch_local_intents()` already installs the same filter (plus reply-name
+    stamping) inside the normal setup phase, and `unpatch_local_intents()`
+    restores it on unload. So nothing is lost by not doing it early.
+    """
+    LOGGER.info(
+        "early_patch_intents is disabled; intent filtering is installed during "
+        "setup by patch_local_intents() and restored on unload"
+    )
+    return
 _RESULT_PATCHED = "_ha_crack_result_patched"
 _RESULT_ORIGINAL = "_ha_crack_original_result_extraction"
 _STREAM_CLOSURE_PATCHED = "_ha_crack_stream_closure_patched"
@@ -367,78 +334,6 @@ def _ha_version_at_least(major: int, minor: int) -> bool:
     except Exception:  # noqa: BLE001 — never break setup on a version probe
         return False
 
-
-# HA 2026.8 switched conversation/intents to APIs that only exist in the current
-# home-assistant-intents package (get_intent_info and friends). Force-downgrading
-# the package there breaks conversation, mobile_app, ai_task, esphome, wyoming and
-# every integration that builds intent handlers, so the downgrade is skipped.
-_INTENTS_DOWNGRADE_HA_CEILING = (2026, 8)
-
-
-async def async_downgrade_intents_package(hass: HomeAssistant) -> None:
-    import os
-    import sys
-
-    if os.environ.get(_INTENTS_DOWNGRADE_DONE) == "1":
-        return
-
-    if _ha_version_at_least(*_INTENTS_DOWNGRADE_HA_CEILING):
-        os.environ[_INTENTS_DOWNGRADE_DONE] = "1"
-        LOGGER.info(
-            "Skipping home-assistant-intents downgrade: Home Assistant %s.%s+ "
-            "requires the current intents package",
-            *_INTENTS_DOWNGRADE_HA_CEILING,
-        )
-        return
-
-    def _check_current_version() -> str | None:
-        try:
-            from importlib.metadata import version
-            return version("home-assistant-intents")
-        except Exception:
-            return None
-
-    current = await hass.async_add_executor_job(_check_current_version)
-    if current == "2026.3.3":
-        os.environ[_INTENTS_DOWNGRADE_DONE] = "1"
-        LOGGER.debug("home-assistant-intents already at 2026.3.3")
-        return
-
-    def _pip_install() -> tuple[int, str, str]:
-        import subprocess
-        try:
-            proc = subprocess.run(
-                [
-                    sys.executable, "-m", "pip", "install",
-                    "--quiet", "--no-deps", "--force-reinstall",
-                    _INTENTS_DOWNGRADE_TARGET,
-                ],
-                capture_output=True, text=True, timeout=120,
-            )
-            return proc.returncode, proc.stdout, proc.stderr
-        except Exception as exc:
-            return -1, "", str(exc)
-
-    LOGGER.info("Downgrading home-assistant-intents %s -> 2026.3.3", current)
-    code, _stdout, stderr = await hass.async_add_executor_job(_pip_install)
-    if code != 0:
-        LOGGER.warning("home-assistant-intents downgrade failed (rc=%s): %s", code, stderr.strip())
-        return
-
-    os.environ[_INTENTS_DOWNGRADE_DONE] = "1"
-    LOGGER.info("home-assistant-intents downgraded to 2026.3.3")
-
-    try:
-        for entry in list(hass.data.values()):
-            if not isinstance(entry, dict):
-                continue
-            for value in list(entry.values()):
-                cache = getattr(value, "_lang_intents", None)
-                if isinstance(cache, dict):
-                    for key in [k for k in cache if isinstance(k, str) and k.lower().startswith("zh")]:
-                        cache.pop(key, None)
-    except Exception:
-        LOGGER.debug("Skipped clearing default_agent zh cache", exc_info=True)
 
 
 def patch_chat_log_result_extraction(hass: HomeAssistant) -> None:
