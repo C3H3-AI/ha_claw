@@ -3,8 +3,10 @@ from __future__ import annotations
 import asyncio
 from dataclasses import dataclass
 from datetime import datetime
+import ipaddress
 import logging
 import re
+import socket
 from typing import TYPE_CHECKING
 from urllib.parse import urlparse
 
@@ -20,6 +22,79 @@ if TYPE_CHECKING:
 _LOGGER = logging.getLogger(__name__)
 
 _MARKDOWN_EXTENSIONS = (".md", ".markdown", ".mdx", ".txt")
+
+
+class SsrfBlocked(Exception):
+    """Raised when a URL resolves to a non-public address."""
+
+
+def _is_public_url(url: str) -> tuple[bool, str]:
+    """Return (allowed, reason) for a URL about to be fetched.
+
+    SECURITY: the fetcher takes URLs from the model and from scraped page
+    content, so without this check it is a server-side request forgery vector
+    into the LAN and into Home Assistant itself (127.0.0.1:8123). Everything
+    that is not clearly a public HTTP(S) host is refused: loopback, private
+    and link-local addresses, and any hostname that cannot be resolved.
+    """
+    if not url:
+        return False, "empty URL"
+    try:
+        parsed = urlparse(url)
+    except Exception as err:
+        return False, f"unparseable URL ({err})"
+    if parsed.scheme not in ("http", "https"):
+        return False, f"unsupported scheme {parsed.scheme!r}"
+    host = (parsed.hostname or "").strip().lower()
+    if not host:
+        return False, "missing host"
+    # Literal IP: reject anything that is not global-unicast.
+    try:
+        ip = ipaddress.ip_address(host)
+    except ValueError:
+        ip = None
+    if ip is not None:
+        if ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_reserved:
+            return False, f"non-public address {host}"
+        if not ip.is_global:
+            return False, f"non-global address {host}"
+        return True, ""
+    if host in ("localhost", "localhost.localdomain") or host.endswith(".local"):
+        return False, f"local hostname {host}"
+    return True, ""
+
+
+def _is_public_url_blocking(url: str) -> tuple[bool, str]:
+    """Same as _is_public_url but also resolves the hostname.
+
+    Runs on the executor (DNS is blocking). A hostname that resolves to any
+    non-public address is refused, so `evil.example` cannot point back at the
+    LAN.
+    """
+    allowed, reason = _is_public_url(url)
+    if not allowed:
+        return False, reason
+    host = (urlparse(url).hostname or "").strip().lower()
+    try:
+        ipaddress.ip_address(host)
+        return True, ""  # already a checked literal IP
+    except ValueError:
+        pass
+    try:
+        resolved = socket.getaddrinfo(host, None)
+    except Exception as err:
+        return False, f"hostname {host} does not resolve ({err})"
+    for entry in resolved:
+        addr = entry[2][0]
+        try:
+            ip = ipaddress.ip_address(addr)
+        except ValueError:
+            continue
+        if ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_reserved:
+            return False, f"{host} resolves to non-public address {addr}"
+        if not ip.is_global:
+            return False, f"{host} resolves to non-global address {addr}"
+    return True, ""
 
 
 @dataclass(slots=True)
@@ -139,6 +214,18 @@ class WebPageFetcher:
             if real_url and real_url != url:
                 _LOGGER.debug("Baidu redirect resolved: %s... -> %s...", url[:50], real_url[:50])
                 url = real_url
+
+        # SECURITY: SSRF guard. Everything below this point performs the actual
+        # outbound request (curl_cffi, then aiohttp, both with
+        # allow_redirects=True), so the check has to happen here, before any of
+        # them run, and it resolves the hostname rather than trusting the
+        # literal in the URL.
+        allowed, reason = await asyncio.get_running_loop().run_in_executor(
+            None, _is_public_url_blocking, url
+        )
+        if not allowed:
+            _LOGGER.warning("Blocked fetch of %s: %s", url[:120], reason)
+            raise SsrfBlocked(reason)
 
         headers = kwargs.pop("headers", None) or self._get_headers()
         try:
@@ -262,6 +349,16 @@ class WebPageFetcher:
             ) as resp:
                 final_url = str(resp.url)
                 if final_url and "baidu.com" not in final_url:
+                    # SECURITY: the redirect target came from a remote page, so
+                    # it must clear the same SSRF check before we return it.
+                    ok, reason = await asyncio.get_running_loop().run_in_executor(
+                        None, _is_public_url_blocking, final_url
+                    )
+                    if not ok:
+                        _LOGGER.warning(
+                            "Blocked baidu redirect target %s: %s", final_url[:120], reason
+                        )
+                        return baidu_url
                     _LOGGER.debug(
                         "Baidu redirect success: %s... -> %s...",
                         baidu_url[:40],
@@ -390,6 +487,16 @@ class WebPageFetcher:
             from patchright.async_api import async_playwright
         except ImportError:
             _LOGGER.debug("patchright not installed, skipping browser render")
+            return None
+
+        # SECURITY: the browser fallback fetches the URL itself, so it needs the
+        # same SSRF guard as make_request — otherwise a URL blocked there can
+        # still be reached here.
+        allowed, reason = await asyncio.get_running_loop().run_in_executor(
+            None, _is_public_url_blocking, url
+        )
+        if not allowed:
+            _LOGGER.warning("Blocked browser render of %s: %s", url[:120], reason)
             return None
 
         _LOGGER.debug("JS shell detected, attempting browser render: %s", url[:80])
