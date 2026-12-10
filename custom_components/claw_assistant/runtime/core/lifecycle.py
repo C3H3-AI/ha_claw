@@ -26,7 +26,6 @@ from ..hooks.official_websocket_hook import (
 )
 from ..utils.output_cleanup import async_setup_output_cleanup, async_unload_output_cleanup
 from ..hooks.patches import (
-    async_downgrade_intents_package,
     patch_apiinstance_tool_fallback,
     patch_chat_log_result_extraction,
     patch_global_response_format,
@@ -117,7 +116,6 @@ async def async_setup_runtime(hass: HomeAssistant, entry: ConfigEntry) -> None:
     await async_setup_tmp_cleanup(hass)
     await async_setup_curator(hass)
     await async_setup_frontend_loader(hass)
-    await _safe_patch("intents-downgrade", async_downgrade_intents_package, hass)
     # The ai_hub patch functions below import ai_hub modules synchronously.
     # That import chain runs ai_hub's module-level code (consts/defaults.py
     # reads ai_providers.json), which HA flags as a blocking call on the
@@ -181,9 +179,47 @@ def _patch_ai_hub_intent_bypass() -> None:
 
         _patched._patched_for_consult = True
         AIHubConversationAgent._async_handle_local_and_builtin_intents = _patched
+        # Remember the method we replaced so unload can put it back.
+        AIHubConversationAgent._claw_unpatch_original = original
         LOGGER.debug("ai_hub intent bypass hook installed")
     except Exception as exc:
         LOGGER.debug("ai_hub intent bypass hook skipped: %s", exc)
+
+
+def _unpatch_ai_hub_intent_bypass() -> None:
+    """Restore AIHub's method that _patch_ai_hub_intent_bypass() replaced.
+
+    Without this the patched method outlived the integration: AIHub kept
+    running claw's wrapper (which only special-cases a token) long after
+    claw_assistant was removed.
+    """
+    try:
+        from custom_components.ai_hub.conversation import AIHubConversationAgent
+
+        original = getattr(AIHubConversationAgent, "_claw_unpatch_original", None)
+        if original is None:
+            return
+        AIHubConversationAgent._async_handle_local_and_builtin_intents = original
+        delattr(AIHubConversationAgent, "_claw_unpatch_original")
+        LOGGER.debug("ai_hub intent bypass hook removed")
+    except Exception as exc:  # noqa: BLE001 — unload must continue
+        LOGGER.warning("ai_hub intent bypass hook failed to uninstall: %s", exc)
+
+
+def _unpatch_ai_coordinator(hass: HomeAssistant) -> None:
+    """Undo setup_ai_coordinator().
+
+    setup_ai_coordinator was installed through _safe_patch (so its failure was
+    tolerated) but had no matching uninstall entry, which meant its
+    EVENT_AI_RESPONSE listener stayed on hass.bus after the integration was
+    removed.
+    """
+    try:
+        from ..utils.coordinator import uninstall_ai_coordinator
+
+        uninstall_ai_coordinator(hass)
+    except Exception as exc:  # noqa: BLE001 — unload must continue
+        LOGGER.warning("ai_coordinator failed to uninstall: %s", exc)
 
 
 async def async_unload_runtime(hass: HomeAssistant) -> None:
@@ -222,6 +258,11 @@ async def async_unload_runtime(hass: HomeAssistant) -> None:
         ("pipeline-websocket-detach", unpatch_pipeline_websocket_detach, (hass,)),
         ("openai-empty-key", unpatch_openai_allow_empty_key, ()),
         ("aihub-markdown-filter", unpatch_aihub_markdown_filter, ()),
+        # The four entries below close the gap between what _async_setup_runtime
+        # installs and what this list used to restore. Each one used to be
+        # installed and never undone.
+        ("ai-hub-intent-bypass", _unpatch_ai_hub_intent_bypass, ()),
+        ("ai-coordinator", _unpatch_ai_coordinator, (hass,)),
     ):
         try:
             result = uninstall(*args)
