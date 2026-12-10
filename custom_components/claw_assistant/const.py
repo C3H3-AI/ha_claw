@@ -59,6 +59,13 @@ DEFAULT_ALLOW_HOST_COMMANDS = False
 CONF_ALLOW_PLUGIN_INSTALL = "allow_plugin_install"
 DEFAULT_ALLOW_PLUGIN_INSTALL = False
 
+# SECURITY: applying a self-edit proposal mutates the integration's own
+# skill/guide/memory files. The approval is a free-form string the model fills
+# in, so the LLM must not be able to approve its own edits. Off by default; the
+# proposal should be applied by a human through the UI instead.
+CONF_ALLOW_LLM_APPLY_PROPOSAL = "allow_llm_apply_proposal"
+DEFAULT_ALLOW_LLM_APPLY_PROPOSAL = False
+
 CONVERSATION_MODE_NO_NAME = "no_name"
 CONVERSATION_MODE_ADD_NAME = "add_name"
 CONVERSATION_MODE_DETAILED = "detailed"

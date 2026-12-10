@@ -364,9 +364,9 @@ def build_self_edit_proposal_prompt_block() -> str:
         (
             "You have self-edit proposals staged earlier and still awaiting the "
             "user's decision. Raise them with the user NOW, briefly, and resolve "
-            "them this turn — do not let them keep accumulating. After the user "
-            "agrees, apply with ApplyProposal(slug); if they decline or the "
-            "proposal is stale/no longer relevant, clear it with "
+            "them this turn — do not let them keep accumulating. The assistant "
+            "cannot approve its own edits (ApplyProposal is not available to you), so "
+            "tell the user to apply it from the Claw dashboard; if they decline "
             "DiscardProposal(slug). Use GetProposal(slug) to show details."
         ),
         f"Breakdown: {summary}",

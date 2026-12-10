@@ -137,7 +137,10 @@ TOOL_REGISTRY: dict[str, dict[str, Any]] = {
     "ListProposals": {"category": "core", "desc": "List pending self-edit proposals. No parameters.", "priority": 2},
     "GetProposal": {"category": "core", "desc": "Read the body of one pending proposal. Params: slug", "priority": 2},
     "DiscardProposal": {"category": "core", "desc": "Remove a pending proposal without applying it. Params: slug", "priority": 2},
-    "ApplyProposal": {"category": "core", "desc": "Approve and apply a pending proposal. Params: slug, approved_by", "priority": 2},
+    # SECURITY: "ApplyProposal" is intentionally absent — it is not registered
+    # for the model (see build_tool_map). Its approval argument is a free-form
+    # string the model would fill in itself, so a proposal must be applied by a
+    # human through the UI rather than by the assistant on its own behalf.
     "Registry": {"category": "system", "desc": "Manage HA registries (areas/floors/labels/categories/entities). Use this for: creating/renaming/deleting areas, assigning entities to areas, adding labels, updating labels. Label rename uses action=update with params:{name:new_name}; label action=rename is accepted as update for compatibility. Params: registry(area/floor/label/category/entity), action(list/get/create/update/delete/rename), *_id, params(dict)", "priority": 1},
     "FrontendInspect": {"category": "system", "desc": "Interact with the HA frontend like a real user. action=snapshot reads current page DOM tree. action=navigate smoothly navigates via SPA transition (path e.g. /config, /lovelace/0). action=tap clicks an element by CSS selector or visible text (traverses shadow DOM). action=type types text into an input field (selector or text to find, value to type, clear=true to clear first). action=scroll scrolls page or element (direction=up/down/left/right, amount in px). action=exec_js runs arbitrary JS. Params: action, selector, text, path, value, clear, direction, amount, js_code, depth(default 8)", "priority": 2},
     "DashboardCard": {"category": "system", "desc": "Create/manage Lovelace dashboard views and cards. Supports masonry and sections view types. html-card-pro cards use content; other cards use card_config or card_yaml. Workflow: list_dashboards→get_dashboard→get_card/add_view/add_card/update_card. Run check_dependency only before creating custom:html-pro-card. Params: action, dashboard_url, view_index, card_index, section_index(-1=auto for sections views), title, icon, content(HTML/CSS/JS), card_config, card_yaml. Returns mandatory _action_required instructions.", "priority": 2},
@@ -221,7 +224,14 @@ def build_tool_map() -> dict[str, type]:
         "ListProposals": ListProposalsTool,
         "GetProposal": GetProposalTool,
         "DiscardProposal": DiscardProposalTool,
-        "ApplyProposal": ApplyProposalTool,
+        # SECURITY: "ApplyProposal" is deliberately NOT registered for the LLM.
+        # Applying a proposal mutates the integration's own skills/guide/memory
+        # files, and the approval is a free-form string argument the model fills
+        # in itself (`approved_by="human"` is not proof of anything). The tool
+        # therefore stays unavailable to the model: proposals are proposed by
+        # `ProposeSelfEdit` and applied by a human through the UI / a service
+        # call. See ApplyProposalTool for the gated helper that UI paths use.
+        # "ApplyProposal": ApplyProposalTool,
         "HelperManager": HelperManagerTool,
         "CustomEntityManager": CustomEntityManagerTool,
         "IntentCall": IntentCallTool,

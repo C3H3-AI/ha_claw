@@ -12,6 +12,8 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers import llm
 from homeassistant.util.json import JsonObjectType
 
+from ..const import CONF_ALLOW_LLM_APPLY_PROPOSAL, DOMAIN
+
 from ..runtime.storage.ha_guide_store import (
     async_delete_runtime_guide_doc,
     async_upsert_runtime_guide_doc,
@@ -41,6 +43,20 @@ from ..runtime.storage.skill_store import (
 from ..runtime.utils.text_patch import PatchError, apply_patches
 
 _LOGGER = logging.getLogger(__name__)
+
+
+def _self_edit_apply_allowed(hass: HomeAssistant) -> bool:
+    """True only when the user explicitly allowed the LLM to apply proposals.
+
+    Fail-closed: any error reading the options means "not allowed".
+    """
+    try:
+        for entry in hass.config_entries.async_entries(DOMAIN):
+            if (entry.options or {}).get(CONF_ALLOW_LLM_APPLY_PROPOSAL):
+                return True
+    except Exception:  # noqa: BLE001 — never let the guard itself raise
+        _LOGGER.debug("apply-proposal guard could not read options; denying")
+    return False
 
 
 
@@ -280,10 +296,10 @@ class ProposeSelfEditTool(llm.Tool):
             "success": True,
             "message": (
                 f"Proposal staged for {target_type}/{target_id} ({action}), "
-                f"slug={proposal.get('slug')}. Present it to the user THIS turn "
-                f"and ask them to approve or discard — do not leave proposals "
-                f"pending silently. On approval call ApplyProposal(slug); if "
-                f"declined call DiscardProposal(slug)."
+                f"slug={proposal.get('slug')}. Present it to the user and let "
+                f"THEM apply it from the Claw dashboard — the assistant cannot "
+                f"approve its own edits, so ApplyProposal is not available to "
+                f"you. If the user declines, call DiscardProposal(slug)."
             ),
             **proposal,
         }
@@ -361,8 +377,8 @@ class ProposeSelfEditTool(llm.Tool):
                 f"Patch proposal staged for {target_type}/{target_id} "
                 f"({len(report.applied)} ops), slug={proposal.get('slug')}. "
                 f"Present it to the user THIS turn and ask them to approve or "
-                f"discard — do not leave proposals pending silently. On approval "
-                f"call ApplyProposal(slug); if declined call DiscardProposal(slug)."
+                f"discard \u2014 do not leave proposals pending silently. The user "
+                f"applies it from the Claw dashboard; ApplyProposal is not available to you. If they decline, call DiscardProposal(slug)."
             ),
             "report": report.to_dict(),
             **proposal,
@@ -553,6 +569,21 @@ class ApplyProposalTool(llm.Tool):
         args = tool_input.tool_args
         slug = (args.get("slug") or "").strip()
         approved_by = (args.get("approved_by") or "human").strip() or "human"
+        # SECURITY: this tool is no longer registered for the model (see
+        # tools/registry.py). If some other path still reaches it, refuse unless
+        # the user explicitly opted in — a proposal mutates the integration's
+        # own skill/guide/memory files and `approved_by` is only a self-declared
+        # string, so it must not be treated as real human consent.
+        if not _self_edit_apply_allowed(hass):
+            return {
+                "success": False,
+                "error": "apply_proposal_disabled",
+                "hint": (
+                    "自我修改提案必须由人工批准（LLM 不能自己批准自己）。"
+                    "请在 Claw Assistant 的界面里审核并应用，或由维护者在集成选项"
+                    "里显式打开 allow_llm_apply_proposal。"
+                ),
+            }
         try:
             result = await async_apply_proposal(
                 hass, slug, _EXECUTORS, approved_by=approved_by
