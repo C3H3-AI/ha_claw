@@ -120,6 +120,15 @@ class FallbackConversationAgent(
         ctx = getattr(user_input, "context", None)
         user_id = getattr(ctx, "user_id", None) if ctx else None
         conv_id = getattr(user_input, "conversation_id", None)
+        # SECURITY: unmapped users are members (fail-closed). Promote the
+        # very first HA user to owner once, so a fresh install is usable.
+        if user_id:
+            try:
+                from .runtime.storage.user_mapping import MappingStore
+
+                MappingStore.ensure_bootstrap_owner(user_id)
+            except Exception:  # noqa: BLE001 — bootstrap must never break a turn
+                pass
         return resolve_user_key(user_id, conv_id)
 
     async def async_process(

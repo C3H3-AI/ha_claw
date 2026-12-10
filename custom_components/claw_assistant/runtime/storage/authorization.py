@@ -35,14 +35,22 @@ R1_REVERSIBLE = 1
 R2_SYSTEM_CHANGE = 2
 R3_DESTRUCTIVE = 3
 
-# Tool name -> risk level. Anything not listed defaults to R1 (reversible).
+# Tool name -> risk level.
+#
+# SECURITY: unknown tools default to R2 (needs confirmation), NOT R1. A tool
+# that nobody classified must never be silently treated as a harmless
+# reversible action — otherwise any newly added tool is auto-granted to every
+# member. Reads (R0) are the only thing safe to grant by default, and those are
+# listed explicitly below.
 RISK_MAP: dict[str, int] = {
     # Destructive / privileged host access
     "HAControl": R3_DESTRUCTIVE,
     "ConfigEntries": R3_DESTRUCTIVE,
     "HACS": R3_DESTRUCTIVE,
     "ExecutePython": R3_DESTRUCTIVE,
+    "RunPython": R3_DESTRUCTIVE,
     "FrontendInspect": R3_DESTRUCTIVE,
+    "WriteConfig": R3_DESTRUCTIVE,
     # System changes that should be confirmed
     "ConfigFile": R2_SYSTEM_CHANGE,
     "Automation": R2_SYSTEM_CHANGE,
@@ -86,9 +94,38 @@ ROLE_MEMBER = "member"
 _ENTITY_KEYS = ("entity_id", "entity_ids", "area_id", "area", "camera_entity")
 
 
+# Tools that are genuinely read-only. Only these may be granted to members
+# without confirmation when the tool is not explicitly classified in RISK_MAP.
+READ_ONLY_TOOLS: frozenset[str] = frozenset(
+    {
+        "QueryTools",
+        "EntityTools",
+        "SkillTools",
+        "SearchTools",
+        "MemoryTools",
+        "MediaTools",
+        "DevTools",
+        "SystemControl",
+        "WebSearch",
+    }
+)
+
+
 def _risk_of(tool_name: str) -> int:
-    """Return the risk level for a tool (defaults to R1 reversible)."""
-    return RISK_MAP.get(str(tool_name or ""), R1_REVERSIBLE)
+    """Return the risk level for a tool.
+
+    SECURITY (fail-closed): a tool that is neither classified in RISK_MAP nor
+    listed in READ_ONLY_TOOLS is treated as R2 (requires confirmation). It is
+    deliberately *not* defaulted to R1, because an unclassified tool could be
+    anything — defaulting to "harmless and reversible" grants every member
+    automatic access to every newly added tool.
+    """
+    name = str(tool_name or "")
+    if name in RISK_MAP:
+        return RISK_MAP[name]
+    if name in READ_ONLY_TOOLS:
+        return R0_READ
+    return R2_SYSTEM_CHANGE
 
 
 def risk_of(tool_name: str) -> int:
@@ -231,9 +268,15 @@ class PolicyGate:
 
         - None / shadow users -> member
         - MappingStore entry -> its role field (default member)
-        - Un-mapped HA user -> owner (backward-compatible bootstrap default)
+        - Un-mapped HA user -> member (fail-closed)
         - Lookup failure (import/parse error) -> member (fail-closed: never
           promote an unresolved identity to owner)
+
+        On a fresh install the very first user is auto-registered as owner by
+        MappingStore (see `ensure_bootstrap_owner`); everybody else has to be
+        explicitly mapped. Previously an un-mapped user defaulted to *owner*,
+        which meant any HA account — including a low-privilege or newly
+        created one — could drive every R3 tool with no approval at all.
         """
         if not user_key:
             return ROLE_MEMBER
@@ -249,7 +292,10 @@ class PolicyGate:
         if mapping:
             role = str(mapping.get("role") or ROLE_MEMBER).strip()
             return role if role in (ROLE_OWNER, ROLE_MEMBER) else ROLE_MEMBER
-        return ROLE_OWNER
+        # No mapping: deny-by-default. The bootstrap owner is created
+        # explicitly at setup time instead of being implied here.
+        LOGGER.debug("User %r has no mapping; treating as member (fail-closed)", user_key)
+        return ROLE_MEMBER
 
     @staticmethod
     def get_allowed_areas(user_key: str | None) -> list[str]:

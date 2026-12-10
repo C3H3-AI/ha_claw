@@ -18,6 +18,7 @@ from .command_registry import (
 from .conversation_utils import get_conversation_history
 from .runtime.core.state import get_channel_type
 from .runtime.utils.i18n import t
+from .const import CONF_ALLOW_PLUGIN_INSTALL, DOMAIN
 from .runtime.storage.skill_store import (
     filter_visible_installed_skills,
     get_installed_skill,
@@ -69,6 +70,20 @@ _HAS_IM_TAG_RE = re.compile(r"\[IM:[^\]]*\]")
 _COMMAND_TOKEN_RE = re.compile(r"(?<![\w/])/([a-zA-Z][\w\-]*)(?:\s+(.*))?$", re.DOTALL)
 _CURRENT_REQUEST_MARKER = "[Current request]"
 _CURRENT_REQUEST_MARKER = "[Current request]"
+
+
+def _chat_plugin_install_allowed(hass: Any) -> bool:
+    """Return True only when the user explicitly enabled plugin installation.
+
+    Fail-closed: any error while reading the options means "disabled".
+    """
+    try:
+        for entry in hass.config_entries.async_entries(DOMAIN):
+            if (entry.options or {}).get(CONF_ALLOW_PLUGIN_INSTALL):
+                return True
+    except Exception:  # noqa: BLE001 — never let the guard itself raise
+        pass
+    return False
 
 
 def _strip_wrapper_prefix(text: str) -> str:
@@ -1475,6 +1490,14 @@ async def _handle_plugin_command(
     if subcommand == "install":
         if not remainder:
             return ChatCommandOutcome(result=_build_result(user_input, "Usage: /plugin install <git_url>"))
+        # SECURITY: this path clones a repo and hot-loads its Python into the
+        # HA process. Same guard as PluginManager action=install.
+        if not _chat_plugin_install_allowed(hass):
+            return ChatCommandOutcome(result=_build_result(
+                user_input,
+                "插件安装已关闭（会直接在 HA 进程内执行被克隆的代码）。"
+                "如需启用，请在 Claw Assistant 集成选项里把 allow_plugin_install 设为 true。"
+            ))
         import re as _re
         import subprocess
         from pathlib import Path

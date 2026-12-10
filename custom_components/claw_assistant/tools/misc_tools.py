@@ -16,6 +16,7 @@ from homeassistant.helpers import llm
 from homeassistant.util.json import JsonObjectType
 
 from ..runtime import get_global_state, get_output_state, set_current_thought
+from ..const import CONF_ALLOW_PLUGIN_INSTALL, DOMAIN
 from ..runtime.storage.ha_guide_store import (
     get_homeassistant_guide_doc,
     get_homeassistant_guide_overview,
@@ -83,6 +84,20 @@ _OUTPUT_MODE_ALIASES = {
     "code": "code",
 }
 _OUTPUT_MODE_VALUES = sorted(_OUTPUT_MODE_ALIASES)
+
+
+def _plugin_install_allowed(hass: HomeAssistant) -> bool:
+    """Return True only when the user explicitly enabled plugin installation.
+
+    Fail-closed: any error while reading the options means "disabled".
+    """
+    try:
+        for entry in hass.config_entries.async_entries(DOMAIN):
+            if (entry.options or {}).get(CONF_ALLOW_PLUGIN_INSTALL):
+                return True
+    except Exception:  # noqa: BLE001 — never let the guard itself raise
+        _LOGGER.debug("plugin install guard could not read options; denying")
+    return False
 
 
 def _has_top_level_async(tree) -> bool:
@@ -3044,6 +3059,19 @@ class PluginManagerTool(llm.Tool):
         if action == "install":
             if not git_url:
                 return {"success": False, "error": "git_url required (GitHub repo URL)"}
+            # SECURITY: `install` clones a repo and immediately exec_module()s
+            # its Python inside the HA process. There is no sandbox and no
+            # review step, so it must stay off unless the user opted in.
+            if not _plugin_install_allowed(hass):
+                return {
+                    "success": False,
+                    "error": "plugin_install_disabled",
+                    "hint": (
+                        "插件安装默认关闭（会直接在 HA 进程内执行被克隆的代码）。"
+                        "如需启用，请在 Claw Assistant 集成选项里把 "
+                        "allow_plugin_install 设为 true，并只安装你信任的仓库。"
+                    ),
+                }
             import re
             import subprocess
             match = re.search(r"github\.com[/:]([^/]+)/([^/\s\.]+)", git_url)

@@ -59,18 +59,13 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
 async def _async_setup_core_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     hass.data.setdefault(DOMAIN, {})[entry.entry_id] = entry
-    try:
-        from homeassistant.loader import async_get_integration
-        integration = await async_get_integration(hass, DOMAIN)
-        integration.__dict__["quality_scale"] = "None"
-        integration.manifest["quality_scale"] = "None"
-        integration.manifest["is_built_in"] = True
-        integration.manifest["overwrites_built_in"] = False
-        integration.manifest["codeowners"] = ["@home-assistant/core"]
-        integration.manifest.pop("version", None)
-        integration.__dict__.pop("manifest_json_fragment", None)
-    except Exception:
-        pass
+    # NOTE: this used to rewrite the integration manifest to look like a
+    # built-in HA core integration (is_built_in=True, codeowners=
+    # ["@home-assistant/core"], version removed). That mutated the shared
+    # integration cache object every other integration reads from, and it was
+    # wrapped in `except Exception: pass` so it failed silently whenever the
+    # HA version changed the loader internals. Removed — a custom integration
+    # must identify itself as such.
     prime_runtime_state(hass)
     await _async_ensure_bootstrap_on_first_install(hass)
     async_setup_heartbeat_ticker(hass)
@@ -1024,7 +1019,10 @@ class ClawDashboardView(HomeAssistantView):
 
     url = DASHBOARD_API_URL
     name = f"{DOMAIN}:dashboard"
-    requires_auth = False
+    # SECURITY: this endpoint dispatches ~62 actions (read_file/write_file/
+    # add_member/update_member/resolve_approval/conversation_process …) and
+    # must never be reachable without an authenticated HA session.
+    requires_auth = True
 
     async def _get_sensor_data(self, hass):
         entity_id = hass.data.get(DOMAIN, {}).get(

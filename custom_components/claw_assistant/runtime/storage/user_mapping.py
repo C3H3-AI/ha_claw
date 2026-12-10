@@ -147,6 +147,32 @@ class MappingStore:
         return MappingStore.save(mappings)
 
     @staticmethod
+    def ensure_bootstrap_owner(ha_user_id: str | None, label: str = "") -> bool:
+        """Register the first-ever HA user as owner so the install stays usable.
+
+        Security model: `authorization.get_user_role` treats an *un-mapped*
+        user as `member` (fail-closed). Without a bootstrap step the very first
+        user of a fresh install would also be a member and could not configure
+        anything. This promotes exactly one identity — and only while the
+        mapping table is still empty — so later users are never auto-promoted.
+
+        Returns True if an owner entry was created by this call.
+        """
+        uid = str(ha_user_id or "").strip()
+        if not uid:
+            return False
+        existing = MappingStore.load()
+        if existing:
+            return False
+        return MappingStore.set(
+            "ha",
+            uid,
+            uid,
+            role=ROLE_OWNER,
+            label=str(label or "").strip() or "bootstrap owner",
+        )
+
+    @staticmethod
     def resolve_by_user_key(user_key: str | None) -> dict[str, Any] | None:
         """Resolve a full mapping entry by user_key.
 

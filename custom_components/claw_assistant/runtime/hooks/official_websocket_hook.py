@@ -845,7 +845,11 @@ def _sniff_is_text(head: bytes) -> bool:
 class ClawFileView(HomeAssistantView):
     url = "/claw_file/{filename:.+}"
     name = "claw_assistant:file"
-    requires_auth = False
+    # SECURITY: the served directory (config/www/claw_assistant) holds chat
+    # artifacts and tool output. It must require an HA session just like the
+    # equivalent /local/ static path does — otherwise this route is a
+    # password-less backdoor into it.
+    requires_auth = True
 
     async def get(self, request: web.Request, filename: str) -> web.StreamResponse:
         hass = request.app["hass"]

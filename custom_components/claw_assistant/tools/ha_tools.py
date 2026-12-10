@@ -22,6 +22,8 @@ from homeassistant.loader import (
 )
 from homeassistant.util.json import JsonObjectType
 
+from ..const import CONF_ALLOW_HOST_COMMANDS, DOMAIN
+
 _LOGGER = logging.getLogger(__name__)
 
 
@@ -90,11 +92,48 @@ async def _rest_fallback(hass: HomeAssistant, endpoint: str, params: dict) -> di
         return None
 
 
+def _host_commands_allowed(hass: HomeAssistant) -> bool:
+    """Return True only when the user explicitly enabled host command execution.
+
+    Fail-closed: any error while reading the options means "disabled".
+    """
+    try:
+        for entry in hass.config_entries.async_entries(DOMAIN):
+            if (entry.options or {}).get(CONF_ALLOW_HOST_COMMANDS):
+                return True
+    except Exception:  # noqa: BLE001 — never let the guard itself raise
+        _LOGGER.debug("host command guard could not read options; denying")
+    return False
+
+
+def _host_commands_disabled_payload(action: str) -> JsonObjectType:
+    return {
+        "success": False,
+        "error": "host_commands_disabled",
+        "action": action,
+        "hint": (
+            "本地/远程命令执行默认关闭（安全原因）。如需启用，请在 "
+            "Claw Assistant 集成选项里把 allow_host_commands 设为 true，"
+            "并确认这台 Home Assistant 没有暴露在公网。"
+        ),
+    }
+
+
 async def _run_shell(hass: HomeAssistant, params: dict) -> JsonObjectType:
 
     command = str(params.get("command", "")).strip()
     if not command:
         return {"success": False, "error": "Missing required parameter: command"}
+
+    if not _host_commands_allowed(hass):
+        return {
+            "success": False,
+            "error": "host_commands_disabled",
+            "hint": (
+                "本地命令执行默认关闭。如需启用，请在 Claw Assistant 的"
+                "集成选项里把 allow_host_commands 设为 true。"
+            ),
+        }
 
     raw_timeout = params.get("timeout", _SHELL_DEFAULT_TIMEOUT) or _SHELL_DEFAULT_TIMEOUT
     try:
@@ -215,7 +254,6 @@ async def _run_ssh(params: dict) -> JsonObjectType:
     command = str(params.get("command", "")).strip()
     if not command:
         return {"success": False, "error": "Missing required parameter: command"}
-
     username = str(params.get("username", "root")).strip()
     password = params.get("password") or None
     port = int(params.get("port", 22) or 22)
@@ -696,9 +734,13 @@ Available actions:
         params = _merged_tool_params(tool_input.tool_args)
 
         if action == "shell":
+            if not _host_commands_allowed(hass):
+                return _host_commands_disabled_payload("shell")
             return await _run_shell(hass, params)
 
         if action == "ssh":
+            if not _host_commands_allowed(hass):
+                return _host_commands_disabled_payload("ssh")
             return await _run_ssh(params)
 
         if action == "list_integrations":

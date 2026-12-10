@@ -45,6 +45,20 @@ CONF_IDENTICAL_CALL_WARN = "identical_call_warn"
 CONF_IDENTICAL_CALL_STOP = "identical_call_stop"
 CONF_PIPELINE_TIMEOUT = "pipeline_timeout"
 
+# SECURITY: host-level command execution is off unless explicitly enabled.
+# `shell` and `ssh` give the LLM unrestricted command execution on the host
+# that runs Home Assistant (and, for ssh, on any reachable host with whatever
+# credentials are in the prompt). A single injected prompt line would
+# otherwise become remote code execution, so the default must be "off".
+CONF_ALLOW_HOST_COMMANDS = "allow_host_commands"
+DEFAULT_ALLOW_HOST_COMMANDS = False
+
+# SECURITY: installing a plugin runs `git clone` and then executes the cloned
+# Python inside the Home Assistant process (`exec_module`), so it is remote
+# code execution with no sandbox. Off unless the user explicitly opts in.
+CONF_ALLOW_PLUGIN_INSTALL = "allow_plugin_install"
+DEFAULT_ALLOW_PLUGIN_INSTALL = False
+
 CONVERSATION_MODE_NO_NAME = "no_name"
 CONVERSATION_MODE_ADD_NAME = "add_name"
 CONVERSATION_MODE_DETAILED = "detailed"
