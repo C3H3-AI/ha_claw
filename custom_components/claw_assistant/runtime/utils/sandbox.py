@@ -1,4 +1,21 @@
 
+"""Isolated *dependency* environment for user-supplied Python.
+
+WARNING — this is NOT a security sandbox.
+    `run_in_sandbox()` executes user code in a subprocess with its own venv so
+    that the packages it installs cannot collide with Home Assistant's own
+    dependencies. It does *not* confine the process: the child still has the
+    host filesystem, the host network, and the same OS user as Home Assistant.
+    Treat anything that reaches this module as equivalent to running code on
+    the host.
+
+    What it does limit (deliberately, and enforced below):
+    - the child only inherits an allowlisted subset of os.environ, so it cannot
+      read Home Assistant's credentials out of the environment.
+
+    If you need real isolation, run the work in a container or a separate host.
+"""
+
 from __future__ import annotations
 
 import asyncio
@@ -50,17 +67,61 @@ def _installed_marker_path(hass: HomeAssistant) -> Path:
 
 _REQ_NAME_RE = re.compile(r"([A-Za-z0-9][A-Za-z0-9._\-]*)")
 
+# SECURITY: only plain PyPI distributions (optionally pinned) may be installed.
+# Anything that lets the caller control where the bytes come from — a git URL,
+# a direct http(s) or file URL, a local path, a pip flag (-e/--index-url/--find-
+# links…) — would let model-supplied text execute arbitrary code inside the HA
+# container at install time, which defeats the point of validating later.
+_BLOCKED_REQ_PREFIXES = (
+    "git+",
+    "hg+",
+    "svn+",
+    "bzr+",
+    "http://",
+    "https://",
+    "ftp://",
+    "file://",
+    "-e",
+    "--",
+    "./",
+    "../",
+    "/",
+)
+_ALLOWED_REQ_RE = re.compile(
+    r"^[A-Za-z0-9][A-Za-z0-9._\-]*(\[[A-Za-z0-9,._\-]+\])?"
+    r"\s*(==|>=|<=|~=|!=|>|<)?\s*[A-Za-z0-9.*+!_\-]*$"
+)
+
+
+class UnsafeRequirement(ValueError):
+    """Raised when a requirement tries to pull code from outside PyPI."""
+
+
+def _check_requirement(original: str) -> None:
+    """Reject requirements that are not plain PyPI package specs."""
+    text = str(original or "").strip()
+    lowered = text.lower()
+    if not text:
+        return
+    for prefix in _BLOCKED_REQ_PREFIXES:
+        if lowered.startswith(prefix):
+            raise UnsafeRequirement(
+                f"requirement {original!r} is not allowed: only plain PyPI "
+                f"package specs may be installed in the sandbox venv"
+            )
+    if not _ALLOWED_REQ_RE.match(text):
+        raise UnsafeRequirement(
+            f"requirement {original!r} is not a valid PyPI package spec"
+        )
+
 
 def _normalize_requirement(req: str) -> str:
     text = req.strip()
     if not text:
         return ""
-    lowered = text.lower()
-    if lowered.startswith(("git+", "http://", "https://", "file://", "-e ", "--")):
-        return lowered
     match = _REQ_NAME_RE.match(text)
     if not match:
-        return lowered
+        return text.lower()
     return match.group(1).lower().replace("_", "-")
 
 
@@ -103,6 +164,43 @@ def _ensure_venv_sync(hass: HomeAssistant) -> Path:
     return python_bin
 
 
+# SECURITY: this module is a *dependency* isolator (a venv), not a sandbox —
+# the child process still shares the host filesystem and network. Keep the
+# environment allowlist below minimal so user code cannot read Home Assistant's
+# secrets (API keys, tokens, database URLs) out of os.environ.
+_ENV_ALLOWLIST = (
+    "PATH",
+    "HOME",
+    "LANG",
+    "LC_ALL",
+    "TZ",
+    "TMPDIR",
+    "TEMP",
+    "TMP",
+    "SSL_CERT_FILE",
+    "SSL_CERT_DIR",
+    "REQUESTS_CA_BUNDLE",
+    "VIRTUAL_ENV",
+)
+
+
+def _child_env(extra: dict[str, str] | None = None) -> dict[str, str]:
+    """Build the environment for a sandboxed child process.
+
+    Only allowlisted variables are forwarded, never the whole of os.environ:
+    the child is user-supplied Python, so inheriting HA's process environment
+    would hand it every credential the integration can see.
+    """
+    env = {k: os.environ[k] for k in _ENV_ALLOWLIST if k in os.environ}
+    env.setdefault("PYTHONIOENCODING", "utf-8")
+    env.setdefault("PYTHONUTF8", "1")
+    env.setdefault("LC_ALL", "C.UTF-8")
+    env.setdefault("LANG", "C.UTF-8")
+    if extra:
+        env.update(extra)
+    return env
+
+
 async def _run_subprocess(
     args: list[str],
     timeout: int,
@@ -111,12 +209,7 @@ async def _run_subprocess(
     cwd: str | None = None,
     stdin: str | None = None,
 ) -> tuple[int, str, str]:
-    base_env = {**os.environ, **(env or {})}
-    base_env.setdefault("PYTHONIOENCODING", "utf-8")
-    base_env.setdefault("PYTHONUTF8", "1")
-    base_env.setdefault("LC_ALL", "C.UTF-8")
-    base_env.setdefault("LANG", "C.UTF-8")
-    proc_env = base_env
+    proc_env = _child_env(env)
 
     proc = await asyncio.create_subprocess_exec(
         *args,
@@ -155,6 +248,11 @@ async def ensure_sandbox_ready(
     cleaned = [req.strip() for req in (requirements or []) if req.strip()]
     if not cleaned:
         return python_bin
+
+    # SECURITY: validate every requirement *before* anything is installed, so a
+    # single bad entry cannot race a valid one into the venv.
+    for req in cleaned:
+        _check_requirement(req)
 
     installed = await hass.async_add_executor_job(_load_installed, hass)
     todo: list[str] = []
