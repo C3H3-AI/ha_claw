@@ -3064,7 +3064,29 @@ if(!window.__edWinBound){ window.__edWinBound=true; document.addEventListener('m
 
 // ── 数据/工具 ──
 function api(body) {
-  return fetch(API, {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}).then(function(r){return r.json()}).catch(function(e){return {error:String(e)};});
+  // The sidebar iframe is isolated: no HA cookie and no window.parent.hass.
+  // The backend injects a short-lived token as window.__CLAW_TOKEN__ when it
+  // serves this HTML; use it as the Bearer credential for all API calls.
+  var token = '';
+  try { token = window.__CLAW_TOKEN__ || ''; } catch(e) {}
+  var headers = {'Content-Type':'application/json'};
+  if (token) headers['Authorization'] = 'Bearer ' + token;
+  var doFetch = function() {
+    return fetch(API, {method:'POST',headers:headers,body:JSON.stringify(body)}).then(function(r){
+      return r.text().then(function(t){
+        try { return JSON.parse(t); } catch(e) { return {error: t.slice(0,200)}; }
+      });
+    }).catch(function(e){return {error:String(e)};});
+  };
+  if (token) return doFetch();
+  // No injected token (e.g. standalone load): try the parent HA app helper.
+  try {
+    if (window.parent && window.parent.hass && typeof window.parent.hass.callApi === 'function') {
+      var apiPath = API.replace(/^\/api\//, '');
+      return window.parent.hass.callApi('POST', apiPath, body).catch(function(e){return {error:String(e)};});
+    }
+  } catch(e) {}
+  return doFetch();
 }
 function setStatus(on) {
   var pill = $('sPill'); if (pill) pill.className = 'si-pill' + (on ? '' : ' off');
