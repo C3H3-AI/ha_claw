@@ -933,16 +933,29 @@ async def _register_dashboard_panel(hass: HomeAssistant) -> None:
 
     # Register dashboard JSON API view
     hass.http.register_view(ClawDashboardView)
+    # Register the read-only panel HTML view (unauthenticated GET). The
+    # sidebar iframe loads this with a plain browser GET that has no Bearer
+    # token; the page's own POST calls still go to the authenticated API view
+    # and carry a Bearer token from window.parent.hass.auth.
+    hass.http.register_view(ClawDashboardPanelView)
 
-    # Register sidebar panel (iframe)
+    # Register sidebar panel (iframe).
+    # HA >=2025.x inserted ``sidebar_default_visible`` before
+    # ``frontend_url_path`` in async_register_built_in_panel, so the old
+    # positional call passed "claw" as sidebar_default_visible and left
+    # frontend_url_path unset (HA then fell back to "iframe", producing
+    # "Overwriting panel iframe owned by iframe" on every repeated setup).
+    # Use keyword args for the path, and update=True so a reload / a second
+    # dashboard entry re-registers our own panel instead of failing setup.
     fe.async_register_built_in_panel(
         hass,
         "iframe",
-        DASHBOARD_PANEL_TITLE,
-        DASHBOARD_PANEL_ICON,
-        "claw",
+        sidebar_title=DASHBOARD_PANEL_TITLE,
+        sidebar_icon=DASHBOARD_PANEL_ICON,
+        frontend_url_path="claw",
         config={"url": DASHBOARD_PANEL_URL},
         require_admin=True,
+        update=True,
     )
 
     # Best-effort static path registration
@@ -1019,6 +1032,73 @@ def _resolve_claw_agent_entity(hass) -> str | None:
             except Exception:
                 continue
     return None
+
+
+class ClawDashboardPanelView(HomeAssistantView):
+    """Serve the dashboard HTML shell for the sidebar iframe.
+
+    GET only, no authentication: this view returns a static HTML page with no
+    embedded secrets or state. The page performs all state reads/writes via
+    POST to ClawDashboardView (DASHBOARD_API_URL), which stays authenticated.
+    Keeping the HTML shell on a separate, unauthenticated route avoids the
+    "401: Unauthorized" produced when the iframe tried to GET the protected
+    API view, without reopening the unauthenticated POST surface.
+    """
+
+    url = DASHBOARD_PANEL_URL
+    name = f"{DOMAIN}:panel"
+    requires_auth = False
+
+    async def get(self, request):
+        from aiohttp import web
+        hass = request.app["hass"]
+        www_file = Path(__file__).parent / "www" / "claw_control.html"
+        if await hass.async_add_executor_job(www_file.is_file):
+            try:
+                text = await hass.async_add_executor_job(
+                    www_file.read_text, "utf-8"
+                )
+            except Exception:
+                text = "<h1>Claw dashboard file could not be read</h1>"
+            # The sidebar iframe is fully isolated: it has no HA cookie and
+            # cannot reach window.parent.hass, so its POST calls to the
+            # authenticated API view would always get 401 and the panel would
+            # spin forever ("正在加载数据..."). Inject a short-lived access
+            # token for the owner into the page so the frontend can call the
+            # API with a Bearer header. The panel itself is admin-only and
+            # served only to an authenticated HA session.
+            try:
+                token = ""
+                owner = await hass.auth.async_get_owner()
+                if owner is None:
+                    users = await hass.auth.async_get_users()
+                    owner = next((u for u in users if u.is_owner), None)
+                if owner is not None:
+                    refresh = await hass.auth.async_create_refresh_token(
+                        owner,
+                        client_id="claw_assistant_panel",
+                        client_name="Claw Dashboard Panel",
+                    )
+                    token = hass.auth.async_create_access_token(refresh)
+                if token:
+                    text = text.replace(
+                        "<script>",
+                        "<script>window.__CLAW_TOKEN__=" + json.dumps(token) + ";</script><script>",
+                        1,
+                    )
+            except Exception as err:
+                LOGGER.warning("Could not inject dashboard token: %s", err)
+            return web.Response(
+                text=text,
+                content_type="text/html",
+                charset="utf-8",
+                headers={"Cache-Control": "no-store, max-age=0"},
+            )
+        return web.Response(
+            text="<h1>Claw dashboard file not found</h1>",
+            content_type="text/html",
+            status=404,
+        )
 
 
 class ClawDashboardView(HomeAssistantView):

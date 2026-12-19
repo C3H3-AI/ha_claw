@@ -10,7 +10,12 @@ ENTRY_TYPE_DASHBOARD = "dashboard"
 DASHBOARD_DOMAIN = DOMAIN
 DASHBOARD_VFAB_URL = f"/api/{DOMAIN}/voice_fab.js"
 DASHBOARD_API_URL = f"/api/{DOMAIN}/dashboard"
-DASHBOARD_PANEL_URL = f"/api/{DOMAIN}/dashboard"
+# The sidebar iframe loads this URL with a plain browser GET that carries no
+# Bearer token or authSig, so it must not point at the authenticated API view
+# (that produced "401: Unauthorized" in the panel). It points at a dedicated
+# read-only view that serves the static HTML only. All state-changing POST
+# operations still go to DASHBOARD_API_URL, which stays authenticated.
+DASHBOARD_PANEL_URL = f"/api/{DOMAIN}/panel"
 DASHBOARD_PANEL_ICON = "mdi:robot-happy"
 DASHBOARD_PANEL_TITLE = "HA-Claw"
 
