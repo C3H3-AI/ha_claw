@@ -222,13 +222,19 @@
           "max_tool_repeat": "工具重复上限",
           "identical_call_warn": "相同调用警告阈值",
           "identical_call_stop": "相同调用终止阈值",
-          "pipeline_timeout": "等待时长 (分钟)"
+          "pipeline_timeout": "等待时长 (分钟)",
+          "allow_host_commands": "允许 Shell 命令",
+          "allow_plugin_install": "允许安装插件",
+          "allow_llm_apply_proposal": "允许 AI 自我批准修改"
         },
         "data_description": {
           "max_tool_repeat": "AI 对同一工具的最大重复调用次数。超过此限制后，AI 将被强制终止当前方案，转而尝试其他方法或坦诚告知用户暂时无法解决",
           "identical_call_warn": "当 AI 使用完全相同的参数调用同一工具达到此次数时，系统会警告 AI 换一种思路",
           "identical_call_stop": "当 AI 使用完全相同的参数调用同一工具达到此次数时，系统会要求 AI 停止并向用户解释情况",
-          "pipeline_timeout": "对话窗口等待 AI 完成的时长。处理复杂任务或多 AI 对话时，请调大以免 AI 被中途打断。"
+          "pipeline_timeout": "对话窗口等待 AI 完成的时长。处理复杂任务或多 AI 对话时，请调大以免 AI 被中途打断。",
+          "allow_host_commands": "开启后 AI 可执行 shell/ssh 命令。风险高，仅在你完全信任对话内容时开启。",
+          "allow_plugin_install": "开启后 AI 可安装第三方插件（会执行插件代码）。只安装你信任的仓库。",
+          "allow_llm_apply_proposal": "开启后 AI 可自行批准并执行自我修改提案。默认关闭，建议保持关闭。"
         },
         "sections": {
           "tool_loop": {
@@ -253,6 +259,20 @@
             },
             "data_description": {
               "pipeline_timeout": "对话窗口等待 AI 完成的时长。处理复杂任务或多 AI 对话时，请调大以免 AI 被中途打断。"
+            }
+          },
+          "safety": {
+            "name": "安全开关",
+            "description": "默认全部关闭。开启后 AI 可执行对应高权限操作，请仅在了解风险时开启。",
+            "data": {
+              "allow_host_commands": "允许 Shell 命令",
+              "allow_plugin_install": "允许安装插件",
+              "allow_llm_apply_proposal": "允许 AI 自我批准修改"
+            },
+            "data_description": {
+              "allow_host_commands": "开启后 AI 可执行 shell/ssh 命令。风险高，仅在你完全信任对话内容时开启。",
+              "allow_plugin_install": "开启后 AI 可安装第三方插件（会执行插件代码）。只安装你信任的仓库。",
+              "allow_llm_apply_proposal": "开启后 AI 可自行批准并执行自我修改提案。默认关闭，建议保持关闭。"
             }
           }
         }

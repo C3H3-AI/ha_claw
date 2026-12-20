@@ -14,7 +14,11 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.event import TrackTemplate, async_track_template_result, async_track_time_interval
 from homeassistant.helpers.template import Template, TemplateError
 
-from .const import DOMAIN, VERSION, CONF_ENTRY_TYPE, ENTRY_TYPE_DASHBOARD
+from .const import (
+    DOMAIN, VERSION, CONF_ENTRY_TYPE, ENTRY_TYPE_DASHBOARD,
+    CONF_ALLOW_HOST_COMMANDS, CONF_ALLOW_PLUGIN_INSTALL, CONF_ALLOW_LLM_APPLY_PROPOSAL,
+    DEFAULT_ALLOW_HOST_COMMANDS, DEFAULT_ALLOW_PLUGIN_INSTALL, DEFAULT_ALLOW_LLM_APPLY_PROPOSAL,
+)
 from .runtime.storage.custom_entity_store import get_custom_entities_by_platform
 from .runtime.storage.heartbeat_store import async_list_heartbeat_tasks, _next_due_seconds
 
@@ -299,6 +303,17 @@ class ClawConfigSensor(SensorEntity):
             if not entry.data.get(CONF_ENTRY_TYPE):
                 attrs.update(entry.options)
                 break
+        # C3H3-AI ux-fix: expose the three safety switches to the dashboard.
+        # They default to False and are absent from options until explicitly
+        # toggled, so the panel (which builds toggles from sensor attributes)
+        # could never show them. Supply the default so the UI can render them.
+        for _key, _default in (
+            (CONF_ALLOW_HOST_COMMANDS, DEFAULT_ALLOW_HOST_COMMANDS),
+            (CONF_ALLOW_PLUGIN_INSTALL, DEFAULT_ALLOW_PLUGIN_INSTALL),
+            (CONF_ALLOW_LLM_APPLY_PROPOSAL, DEFAULT_ALLOW_LLM_APPLY_PROPOSAL),
+        ):
+            if _key not in attrs:
+                attrs[_key] = _default
         # Add skills/docs/plugins counts
         try:
             from .runtime.storage.skill_store import list_installed_skills, _INTERNAL_SKILL_SLUGS

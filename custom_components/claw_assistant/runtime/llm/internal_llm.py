@@ -899,7 +899,10 @@ def _patch_tool_call_tracking(hass: HomeAssistant) -> None:
                 "success": False,
                 "error": "tool_repeat_limit",
             })
-            return result
+            # C3H3-AI ux-fix: HA 2026.12.2 APIInstance.async_call_tool must
+            # return an llm.ToolResult dataclass. Returning a plain dict here
+            # makes HA core's asdict(self.result) raise during chat_log serialization.
+            return llm_module.ToolResult(data=result, error=True)
 
         try:
             try:
@@ -924,7 +927,10 @@ def _patch_tool_call_tracking(hass: HomeAssistant) -> None:
                     "Conversation switched (%s -> %s) during tool %s, aborting stale turn",
                     conv_id_before, conv_id_after, tool_input.tool_name,
                 )
-                return {"success": False, "error": "conversation_switched"}
+                return llm_module.ToolResult(
+                    data={"success": False, "error": "conversation_switched"},
+                    error=True,
+                )
             success = True
             error = None
             result_summary = None
@@ -969,6 +975,9 @@ def _patch_tool_call_tracking(hass: HomeAssistant) -> None:
                 LOGGER.info("Tool call failed: %s - %s | args=%s", tool_input.tool_name, error or "unknown", tool_input.tool_args)
             else:
                 LOGGER.info("Tool call ok: %s", tool_input.tool_name)
+            if not isinstance(result, llm_module.ToolResult):
+                # C3H3-AI ux-fix: always hand HA core a ToolResult dataclass.
+                return llm_module.ToolResult(data=result, error=not success)
             return result
         except Exception as err:
             tool_results.append(

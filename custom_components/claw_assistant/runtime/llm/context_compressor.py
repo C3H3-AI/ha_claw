@@ -365,6 +365,19 @@ class ContextCompressor:
     def _prune_old_tool_results(self, content: list) -> tuple[list, int]:
         import hashlib
         from homeassistant.components.conversation.chat_log import ToolResultContent
+        from homeassistant.helpers import llm
+
+        # C3H3-AI ux-fix: HA 2026.12.2 ToolResultContent.result must be an
+        # llm.ToolResult dataclass; the deprecated tool_result= kwarg produced a
+        # plain value that crashes asdict() during chat_log serialization.
+        def _tr(text: str) -> llm.ToolResult:
+            return llm.ToolResult(data={"content": text})
+
+        def _result_text(msg) -> str:
+            data = getattr(getattr(msg, "result", None), "data", None)
+            if isinstance(data, dict):
+                return str(data.get("content", data))
+            return str(data or "")
 
         protect_tail = self.tail_token_budget
         n = len(content)
@@ -385,7 +398,7 @@ class ContextCompressor:
             msg = result[i]
             if not isinstance(msg, ToolResultContent):
                 continue
-            raw = str(getattr(msg, "tool_result", "") or "")
+            raw = str(_result_text(msg))
             if len(raw) < 200:
                 continue
             h = hashlib.md5(raw.encode("utf-8", errors="replace")).hexdigest()[:12]
@@ -394,7 +407,7 @@ class ContextCompressor:
                     agent_id=msg.agent_id,
                     tool_call_id=msg.tool_call_id,
                     tool_name=msg.tool_name,
-                    tool_result="[Duplicate tool output — same content as a more recent call]",
+                    result=_tr("[Duplicate tool output — same content as a more recent call]"),
                 )
                 pruned += 1
             else:
@@ -404,7 +417,7 @@ class ContextCompressor:
             msg = result[i]
             if not isinstance(msg, ToolResultContent):
                 continue
-            raw = str(getattr(msg, "tool_result", "") or "")
+            raw = str(_result_text(msg))
             if len(raw) <= 200:
                 continue
             if raw == _PRUNED_TOOL_PLACEHOLDER or raw.startswith("[Duplicate tool"):
@@ -422,7 +435,7 @@ class ContextCompressor:
                         agent_id=msg.agent_id,
                         tool_call_id=msg.tool_call_id,
                         tool_name=msg.tool_name,
-                        tool_result=truncated,
+                        result=_tr(truncated),
                     )
                     pruned += 1
                 continue
@@ -435,7 +448,7 @@ class ContextCompressor:
                 agent_id=msg.agent_id,
                 tool_call_id=msg.tool_call_id,
                 tool_name=msg.tool_name,
-                tool_result=summary_line,
+                result=_tr(summary_line),
             )
             pruned += 1
 
@@ -785,6 +798,7 @@ Write only the summary body."""
 
     def _sanitize_tool_pairs(self, content: list) -> list:
         from homeassistant.components.conversation.chat_log import ToolResultContent
+        from homeassistant.helpers import llm
 
         surviving_call_ids: set[str] = set()
         for msg in content:
@@ -822,7 +836,7 @@ Write only the summary body."""
                                 agent_id=getattr(msg, "agent_id", ""),
                                 tool_call_id=cid,
                                 tool_name=getattr(tc, "tool_name", "unknown"),
-                                tool_result="[Result from earlier — see context summary above]",
+                                result=llm.ToolResult(data={"content": "[Result from earlier — see context summary above]"}),
                             ))
             content = patched
             LOGGER.info("Compression sanitizer: added %d stub tool result(s)", len(missing))
@@ -849,6 +863,7 @@ def get_compressor() -> ContextCompressor:
 
 def sanitize_tool_pairs(content: list) -> list:
     from homeassistant.components.conversation.chat_log import ToolResultContent
+    from homeassistant.helpers import llm
 
     surviving_call_ids: set[str] = set()
     for msg in content:
@@ -886,7 +901,7 @@ def sanitize_tool_pairs(content: list) -> list:
                             agent_id=getattr(msg, "agent_id", ""),
                             tool_call_id=cid,
                             tool_name=getattr(tc, "tool_name", "unknown"),
-                            tool_result="[Tool result unavailable — timeout or error occurred]",
+                            result=llm.ToolResult(data={"content": "[Tool result unavailable — timeout or error occurred]"}),
                         ))
         content = patched
         LOGGER.info("sanitize_tool_pairs: added %d stub tool result(s) for orphaned tool_calls", len(missing))

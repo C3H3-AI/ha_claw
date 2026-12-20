@@ -1634,6 +1634,11 @@ class ClawDashboardView(HomeAssistantView):
                      "fields": ["max_tool_repeat", "identical_call_warn", "identical_call_stop"]},
                     {"key": "pipeline", "title": "流水线", "collapsed": True,
                      "fields": ["pipeline_timeout"]},
+                    # C3H3-AI ux-fix: surface the three safety switches in the
+                    # dashboard. They were default-False and absent from options,
+                    # so no UI ever rendered them. Frontend renders _SECTION_DEFS.
+                    {"key": "safety", "title": "安全开关", "collapsed": False,
+                     "fields": ["allow_host_commands", "allow_plugin_install", "allow_llm_apply_proposal"]},
                 ],
             }
             _FALLBACK_OPT_STEPS = {
@@ -1713,11 +1718,20 @@ class ClawDashboardView(HomeAssistantView):
                 },
                 "conv_runtime": {
                     "title": "运行时",
+                    "description": "工具执行与高级安全开关。以下三个开关默认关闭，开启后 AI 可执行对应高权限操作，请仅在了解风险时开启。",
                     "data": {
                         "max_tool_repeat": "工具重复上限",
                         "identical_call_warn": "相同调用警告阈值",
                         "identical_call_stop": "相同调用终止阈值",
                         "pipeline_timeout": "等待时长 (分钟)",
+                        "allow_host_commands": "允许 Shell 命令",
+                        "allow_plugin_install": "允许安装插件",
+                        "allow_llm_apply_proposal": "允许 AI 自我批准修改",
+                    },
+                    "data_description": {
+                        "allow_host_commands": "开启后 AI 可执行 shell/ssh 命令。风险高，仅在你完全信任对话内容时开启。",
+                        "allow_plugin_install": "开启后 AI 可安装第三方插件（会执行插件代码）。只安装你信任的仓库。",
+                        "allow_llm_apply_proposal": "开启后 AI 可自行批准并执行自我修改提案。默认关闭，建议保持关闭。",
                     },
                 },
                 "workspace_editor": {"title": "编辑工作文档", "menu_options": {

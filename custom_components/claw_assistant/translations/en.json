@@ -222,13 +222,19 @@
           "max_tool_repeat": "Tool Repeat Limit",
           "identical_call_warn": "Identical Call Warning Threshold",
           "identical_call_stop": "Identical Call Stop Threshold",
-          "pipeline_timeout": "Wait Time (min)"
+          "pipeline_timeout": "Wait Time (min)",
+          "allow_host_commands": "Allow Shell Commands",
+          "allow_plugin_install": "Allow Plugin Install",
+          "allow_llm_apply_proposal": "Allow AI Self-Approval"
         },
         "data_description": {
           "max_tool_repeat": "Max times AI can call the same tool repeatedly. Once exceeded, AI is forced to stop the current approach and try alternatives or admit it cannot solve the problem",
           "identical_call_warn": "When AI calls the same tool with identical parameters this many times, the system warns it to try a different approach",
           "identical_call_stop": "When AI calls the same tool with identical parameters this many times, the system stops it and asks it to explain to the user",
-          "pipeline_timeout": "How long the chat window waits for AI to finish. Increase for long tasks or multi-AI chats so AI is not cut off mid-work."
+          "pipeline_timeout": "How long the chat window waits for AI to finish. Increase for long tasks or multi-AI chats so AI is not cut off mid-work.",
+          "allow_host_commands": "When on, AI can run shell/ssh commands. High risk — only enable if you fully trust the conversation.",
+          "allow_plugin_install": "When on, AI can install third-party plugins (runs plugin code). Only install repositories you trust.",
+          "allow_llm_apply_proposal": "When on, AI can approve and apply its own self-modification proposals. Off by default; keep off unless needed."
         },
         "sections": {
           "tool_loop": {
@@ -253,6 +259,20 @@
             },
             "data_description": {
               "pipeline_timeout": "How long the chat window waits for AI to finish. Increase for long tasks or multi-AI chats so AI is not cut off mid-work."
+            }
+          },
+          "safety": {
+            "name": "Safety Switches",
+            "description": "All off by default. Enabling grants AI higher-privilege operations — only enable when you understand the risk.",
+            "data": {
+              "allow_host_commands": "Allow Shell Commands",
+              "allow_plugin_install": "Allow Plugin Install",
+              "allow_llm_apply_proposal": "Allow AI Self-Approval"
+            },
+            "data_description": {
+              "allow_host_commands": "When on, AI can run shell/ssh commands. High risk — only enable if you fully trust the conversation.",
+              "allow_plugin_install": "When on, AI can install third-party plugins (runs plugin code). Only install repositories you trust.",
+              "allow_llm_apply_proposal": "When on, AI can approve and apply its own self-modification proposals. Off by default; keep off unless needed."
             }
           }
         }
