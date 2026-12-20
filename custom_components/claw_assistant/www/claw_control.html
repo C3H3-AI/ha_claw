@@ -24,10 +24,22 @@
 }
 
 /* ── Dark mode: triggered by HA parent OR system preference ── */
+/* C3H3-AI ux-fix: @media cannot appear in a selector list — the old block was
+   discarded entirely. Split into a valid selector rule + a media rule. */
 :root.ha-dark,
-:root[data-ha-theme="dark"],
+:root[data-ha-theme="dark"] {
+  --bg: var(--primary-background-color, #0d0d0d);
+  --card: var(--card-background-color, #1c1c1e);
+  --side: var(--secondary-background-color, #272729);
+  --txt: var(--primary-text-color, #e1e1e1);
+  --sec: var(--secondary-text-color, #9b9b9b);
+  --div: var(--divider-color, rgba(255,255,255,0.12));
+  --pri: var(--primary-color, #03a9f4);
+  --pri-txt: var(--text-primary-color, #ffffff);
+  --ha-color-scheme: dark;
+}
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not(.ha-light):not([data-ha-theme="light"]) {
     --bg: var(--primary-background-color, #0d0d0d);
     --card: var(--card-background-color, #1c1c1e);
     --side: var(--secondary-background-color, #272729);
@@ -130,7 +142,9 @@ body{background:var(--bg);color:var(--txt);font-size:16px;font-family:-apple-sys
 .mini-btn:hover{border-color:var(--pri);background:color-mix(in srgb,var(--pri) 8%,var(--side))}
 .mini-btn ha-icon{--mdc-icon-size:18px}
 .tabs{flex-shrink:0;width:100%;display:flex;gap:4px;padding:0 18px;background:var(--card);border-bottom:1px solid var(--div);overflow-x:auto;-webkit-overflow-scrolling:touch}
-.tabs::-webkit-scrollbar{height:0}
+/* C3H3-AI ux-fix: keep a thin scrollbar so users can tell the tab bar scrolls */
+.tabs::-webkit-scrollbar{height:3px}
+.tabs::-webkit-scrollbar-thumb{background:var(--div);border-radius:3px}
 .tab{padding:13px 16px;border:none;background:transparent;color:var(--sec);cursor:pointer;font-size:.95rem;font-weight:600;font-family:inherit;white-space:nowrap;border-bottom:3px solid transparent;transition:all .15s;display:flex;align-items:center;gap:7px;flex-shrink:0}
 .tab:hover{color:var(--txt)}
 .tab.active{color:var(--pri);border-bottom-color:var(--pri)}
@@ -387,7 +401,20 @@ body{background:var(--bg);color:var(--txt);font-size:16px;font-family:-apple-sys
 .dd-item.active ha-icon{color:var(--pri)}
 .dd-sep{height:1px;background:var(--div);margin:4px 8px}
 @media(max-width:1100px){.form{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media(max-width:768px){.hdr{padding:8px 12px}.ov-k{font-size:.66rem}.ov-v{font-size:.76rem}.si-clock{display:none}.form{grid-template-columns:1fr;padding:16px 12px 30px}.bot{flex-direction:column;gap:8px;padding:10px 14px}}
+/* C3H3-AI ux-fix: raise the main mobile breakpoint to 960px so 907px-wide
+   phone screens (HA App) actually get the single-column mobile layout. */
+@media(max-width:960px){
+  .hdr{padding:8px 12px;gap:8px}
+  .hdr .title{font-size:.9rem}
+  .ov-k{font-size:.66rem}.ov-v{font-size:.76rem}
+  .si-clock{display:none}
+  .si-ref span{display:none}
+  .form{grid-template-columns:1fr;padding:16px 12px 30px;gap:12px}
+  .bot{flex-direction:column;gap:8px;padding:10px 14px}
+  .ov{flex-wrap:wrap}
+  /* C3H3-AI ux-fix: touch targets >=44px on phones */
+  .btn,.mini-btn,.mbtn,.action-card .btn{min-height:44px}
+}
 </style>
 <script>
 /* Pull Home Assistant theme variables from the parent frame (same-origin panel)
@@ -755,7 +782,11 @@ function selectTab(key) {
 function selectSub(key) {
   // 工作文档：点击卡片直接打开编辑器弹窗，不进入下一层页面
   if (key.indexOf('ws_') === 0) { openDocByName(key); return; }
-  _path.push(key);
+  // C3H3-AI ux-fix: 防止重复 push 同一 key 导致面包屑渲染出十几个同名项。
+  // 若该 key 已在路径中，回退到它所在深度（等价于从面包屑跳转），否则才追加。
+  var existing = _path.indexOf(key);
+  if (existing >= 0) _path = _path.slice(0, existing + 1);
+  else _path.push(key);
   renderTabs();
   renderCurrentArea();
 }
@@ -3063,6 +3094,9 @@ function edWinUp(){ _edDrag=false; _edRsz=false; }
 if(!window.__edWinBound){ window.__edWinBound=true; document.addEventListener('mousemove',edWinMove); document.addEventListener('mouseup',edWinUp); }
 
 // ── 数据/工具 ──
+// C3H3-AI ux-fix: auth-expired state. Set when the API returns 401 so the
+// 30s poll can stop and the UI can show one clear message instead of spinning.
+var _clawAuthExpired = false;
 function api(body) {
   // The sidebar iframe is isolated: no HA cookie and no window.parent.hass.
   // The backend injects a short-lived token as window.__CLAW_TOKEN__ when it
@@ -3073,6 +3107,13 @@ function api(body) {
   if (token) headers['Authorization'] = 'Bearer ' + token;
   var doFetch = function() {
     return fetch(API, {method:'POST',headers:headers,body:JSON.stringify(body)}).then(function(r){
+      // C3H3-AI ux-fix: inspect HTTP status before parsing. A 401 means the
+      // injected token expired; flag it and return a recognizable object so
+      // refreshNow() can show the expiry message instead of spinning forever.
+      if (r.status === 401) {
+        _clawAuthExpired = true;
+        return {_clawAuthExpired:true, error:'会话已过期，请刷新页面'};
+      }
       return r.text().then(function(t){
         try { return JSON.parse(t); } catch(e) { return {error: t.slice(0,200)}; }
       });
@@ -3095,10 +3136,44 @@ function setStatus(on) {
 function updateClock() {
   var c = $('sClock'); if (c) c.textContent = new Date().toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false});
 }
+// C3H3-AI ux-fix: first-load watchdog. If the panel hasn't rendered within
+// 15s, replace the "正在加载数据..." placeholder with a retry button.
+var _clawFirstLoadDone = false;
+var _clawLoadTimer = null;
+function _clawShowLoadError(msg) {
+  var box = $('cardGrid');
+  if (box) {
+    box.innerHTML = '<div class="empty-state"><div class="es-icon"><ha-icon icon="mdi:alert-circle-outline"></ha-icon></div>'
+      + '<div class="es-title">' + (msg||'加载失败') + '</div>'
+      + '<div class="es-desc">点击重试，或重新打开侧边栏面板</div>'
+      + '<button class="btn es-cta" onclick="clawRetryLoad()">重试</button></div>';
+  }
+  setStatus(false);
+  var t=$('sTxt'); if(t) t.textContent='加载失败';
+}
+function clawRetryLoad() {
+  _clawFirstLoadDone = false;
+  _clawAuthExpired = false;
+  if (_clawLoadTimer) { clearTimeout(_clawLoadTimer); _clawLoadTimer = null; }
+  var box = $('cardGrid');
+  if (box) box.innerHTML = '<div style="text-align:center;padding:40px;color:var(--sec)">正在加载数据...</div>';
+  refreshNow();
+}
 function refreshNow() {
+  // C3H3-AI ux-fix: expired token -> stop polling, show one clear message.
+  if (_clawAuthExpired) { _clawShowLoadError('会话已过期，请刷新页面'); return; }
   setStatus(false);
   var txt=$('sTxt');if(txt)txt.textContent='刷新中...';
+  // C3H3-AI ux-fix: arm the first-load watchdog on every fresh attempt.
+  if (!_clawFirstLoadDone) {
+    if (_clawLoadTimer) clearTimeout(_clawLoadTimer);
+    _clawLoadTimer = setTimeout(function(){
+      if (!_clawFirstLoadDone) { _clawShowLoadError('加载失败'); }
+    }, 15000);
+  }
   api({action:'read'}).then(function(d){
+    // C3H3-AI ux-fix: recognize the 401 marker from api() — show expiry now.
+    if (d && d._clawAuthExpired) { _clawShowLoadError('会话已过期，请刷新页面'); return; }
     if(!(d)){setStatus(false);var t=$('sTxt');if(t)t.textContent='无数据';return;}
     var attrs = d.attrs || d;  // 后端 read 返回扁平结构，兼容有无 attrs 包裹
     // 用实时 API 覆盖头部计数（传感器缓存可能过时）
@@ -3164,6 +3239,10 @@ function updateAll(o) {
   var e4=$('svUm');if(e4)e4.textContent=(o.user_mappings||[]).length;
   var bt=$('btTime');if(bt)bt.textContent=new Date().toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit'});
   setStatus(true);
+  // C3H3-AI ux-fix: first load succeeded — cancel the watchdog so it can't
+  // show a false "加载失败" over a healthy panel later.
+  _clawFirstLoadDone = true;
+  if (_clawLoadTimer) { clearTimeout(_clawLoadTimer); _clawLoadTimer = null; }
   _data = {attrs:o};
   renderTabs();
   renderCurrentArea();
@@ -3189,8 +3268,8 @@ window.addEventListener('pagehide', function(){
 function init() {
   api({action:'get_option_schema'}).then(function(d){
     if (d && d.ok) { _schema = d; _agents = d.agents || []; }
-    // 显示 claw_assistant 版本号
-    var cv=$('caVersion'); if(cv) cv.textContent=_schema.claw_assistant_version||'?';
+    // C3H3-AI ux-fix: guard _schema — a failed get_option_schema leaves it null.
+    var cv=$('caVersion'); if(cv) cv.textContent=(_schema && _schema.claw_assistant_version) || '?';
     refreshNow();
   }).catch(function(){ refreshNow(); });
 }

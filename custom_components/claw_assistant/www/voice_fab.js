@@ -70,8 +70,23 @@
     }
 
     function openAssistDialog() {
-        const rootEl = getRootEl();
-        if (!rootEl) return;
+        // C3H3-AI ux-fix: HA's root element may not be present yet during a
+        // late init; retry once after 300ms instead of silently doing nothing.
+        var rootEl = getRootEl();
+        if (!rootEl) {
+            setTimeout(function() {
+                var retryRoot = getRootEl();
+                if (!retryRoot) return;  // still not ready — give up quietly
+                retryRoot.dispatchEvent(new CustomEvent('hass-action', {
+                    bubbles: true, composed: true,
+                    detail: {
+                        config: { tap_action: { action: 'assist', pipeline_id: 'last_used', start_listening: false } },
+                        action: 'tap'
+                    }
+                }));
+            }, 300);
+            return;
+        }
         rootEl.dispatchEvent(new CustomEvent('hass-action', {
             bubbles: true, composed: true,
             detail: {
