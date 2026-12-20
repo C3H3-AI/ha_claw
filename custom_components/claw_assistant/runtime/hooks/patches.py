@@ -753,6 +753,19 @@ _MULTI_SPACE_RE = re.compile(r"[ \t]{2,}")
 _ANY_NEWLINE_RE = re.compile(r"[\r\n]+")
 _SPOKEN_PUNCT_SPACING_RE = re.compile(r"\s*([，。！？；：,.!?;:])\s*")
 _MULTI_PUNCT_RE = re.compile(r"([，。！？；：,.!?;:]){2,}")
+# C3H3-AI ux-fix: emoji / pictograph ranges stripped before TTS.
+_EMOJI_RE = re.compile(
+    "["
+    "\U0001F300-\U0001FAFF"  # Misc Symbols and Pictographs, Supplemental, symbols
+    "\U00002600-\U000027BF"  # Misc Symbols, Dingbats
+    "\U0001F1E6-\U0001F1FF"  # Regional indicator flags
+    "\U00002190-\U000021FF"  # Arrows
+    "\U00002B00-\U00002BFF"  # Misc Symbols and Arrows
+    "\U0000FE0F\U0000FE0E"   # emoji variation selectors
+    "\U000020E3"             # combining enclosing keycap
+    "]+",
+    flags=re.UNICODE,
+)
 
 
 def _clean_for_tts(text: str) -> str:
@@ -777,6 +790,11 @@ def _clean_for_tts(text: str) -> str:
     t = _MD_ORDERED_LIST_RE.sub("", t)
     t = t.replace("*", "").replace("_", "").replace("#", "")
     t = t.replace("[", "").replace("]", "").replace("{", "").replace("}", "")
+    # C3H3-AI ux-fix: strip emoji/symbol pictographs so TTS never speaks them
+    # (e.g. ⚡️🔗💭🌎 in tool-progress lines). Ranges cover Misc Symbols and
+    # Pictographs (U+1F300-U+1FAFF), Dingbats/Misc Symbols (U+2600-U+27BF),
+    # and variation selectors / enclosing keycaps that follow emoji.
+    t = _EMOJI_RE.sub("", t)
     t = _ANY_NEWLINE_RE.sub(" ", t)
     t = _SPOKEN_PUNCT_SPACING_RE.sub(r"\1", t)
     t = _MULTI_PUNCT_RE.sub(r"\1", t)
@@ -940,24 +958,26 @@ def patch_tool_progress(hass: HomeAssistant) -> None:
         _progress_on = _is_tool_progress_enabled(hass)
         _details_on = _is_tool_details_enabled(hass)
         if thinking_text and _progress_on:
-            from ..core.state import get_channel_type as _gct2
-            if _gct2(getattr(self, "conversation_id", None)) != "ha":
-                truncated = thinking_text[:120].replace("#", "").replace(">", "").replace("<", "").replace("|", "")
-                lines = [l.strip() for l in truncated.splitlines() if l.strip()]
-                display = " ".join(lines)
-                await _emit_frontend_progress(hass, self, f"\n┊ *💭 {display}*")
-                from ..core.state import get_conversation_status
-                lang = get_conversation_status(hass).get("user_language") or hass.config.language or "en"
-                _tk_used, _ctx_win = _get_current_token_stats(hass, self)
-                fire_live_progress(
-                    hass,
-                    conversation_id=getattr(self, "conversation_id", None),
-                    phase="thinking",
-                    text=truncated,
-                    display_text=thinking_progress_line(truncated, lang),
-                    tokens_used=_tk_used,
-                    context_window=_ctx_win,
-                )
+            # C3H3-AI ux-fix: the old outer "!= ha" guard contradicted
+            # _emit_frontend_progress's own "== ha" guard, making this path
+            # unreachable. Drop the outer guard; _emit_frontend_progress decides
+            # by channel itself. Keep fire_live_progress for the event bus.
+            from ..core.state import get_conversation_status
+            truncated = thinking_text[:120].replace("#", "").replace(">", "").replace("<", "").replace("|", "")
+            lines = [l.strip() for l in truncated.splitlines() if l.strip()]
+            display = " ".join(lines)
+            await _emit_frontend_progress(hass, self, f"\n┊ *💭 {display}*")
+            lang = get_conversation_status(hass).get("user_language") or hass.config.language or "en"
+            _tk_used, _ctx_win = _get_current_token_stats(hass, self)
+            fire_live_progress(
+                hass,
+                conversation_id=getattr(self, "conversation_id", None),
+                phase="thinking",
+                text=truncated,
+                display_text=thinking_progress_line(truncated, lang),
+                tokens_used=_tk_used,
+                context_window=_ctx_win,
+            )
 
         tool_calls = getattr(content, "tool_calls", None)
         if tool_calls and (_progress_on or _details_on):
@@ -992,7 +1012,10 @@ def patch_tool_progress(hass: HomeAssistant) -> None:
                         elif _progress_on:
                             line = tool_progress_line(tc.tool_name, args, lang, hass=hass)
                             listener(self, {"content": f"\n\n{line}\n\n", "_claw_skip_tts": True})
-                    elif _progress_on:
+                    # C3H3-AI ux-fix: never emit markdown/emoji progress lines
+                    # into a voice pipeline (they leak to TTS as "asterisk /
+                    # lightning-bolt"). fire_live_progress below still records it.
+                    elif _progress_on and not _is_voice:
                         line = tool_progress_line(tc.tool_name, args, lang, hass=hass)
                         listener(self, {"content": f"\n\n{line}\n\n", "_claw_skip_tts": True, **_tool_info_payload})
                 line = tool_progress_line(tc.tool_name, args, lang, hass=hass) if _progress_on else ""
@@ -1382,16 +1405,18 @@ def _maybe_apply_global_response_format(hass, result, agent_id) -> None:
             else:
                 agent_name = agent_id.split(".")[-1].replace("_", " ").title()
 
+    # C3H3-AI ux-fix: conversation_mode is a user-level display preference.
+    # Apply it to every agent (including external ai_hub agents) so the panel's
+    # "no_name" setting is honored on voice/TTS output for all agents.
     conversation_mode = DEFAULT_CONVERSATION_MODE
-    if is_ours:
-        try:
-            entries = hass.config_entries.async_entries(DOMAIN)
-            if entries:
-                conversation_mode = entries[0].options.get(
-                    CONF_CONVERSATION_MODE, DEFAULT_CONVERSATION_MODE
-                )
-        except Exception:
-            pass
+    try:
+        entries = hass.config_entries.async_entries(DOMAIN)
+        if entries:
+            conversation_mode = entries[0].options.get(
+                CONF_CONVERSATION_MODE, DEFAULT_CONVERSATION_MODE
+            )
+    except Exception:
+        pass
 
     apply_agent_response_format(
         result,

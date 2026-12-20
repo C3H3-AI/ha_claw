@@ -10,12 +10,14 @@ _MESSAGES: dict[str, dict[str, str]] = {
         "en": "The system is still starting up. Agents are not ready yet — please wait a moment.",
     },
     "agents_all_failed": {
-        "zh": "已尝试所有可用的助手，均未能成功响应，请确认配置是否正确。",
-        "en": "All available agents were tried but none responded successfully. Please verify your configuration.",
+        "zh": "我暂时没法回答，请稍后再试。",
+        "en": "I can't answer right now, please try again later.",
+        # C3H3-AI ux-fix: admin detail ("verify your configuration") moved to logs only.
     },
     "agents_none_configured": {
-        "zh": "未配置任何外部 AI 助手，请在设置中添加。",
-        "en": "No external AI agent is configured. Please add one in settings.",
+        "zh": "我暂时没法回答，请稍后再试。",
+        "en": "I can't answer right now, please try again later.",
+        # C3H3-AI ux-fix: admin detail ("add one in settings") moved to logs only.
     },
     "no_valid_input": {
         "zh": "未收到有效输入，请重试",
