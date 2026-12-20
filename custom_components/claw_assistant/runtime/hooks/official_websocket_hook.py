@@ -1253,9 +1253,17 @@ def _install_recognize_intent_hook(hass) -> None:
                                 original_listener = chat_log.delta_listener
 
                                 def prefixed_listener(inner_chat_log, delta):
+                                    # C3H3-AI ux-fix: keep the visual newline but
+                                    # mirror the TTS-cleaning contract of
+                                    # patches.tracked_listener: when adding to
+                                    # content, move the original (uncleaned)
+                                    # text into _tts_skip_content so the raw
+                                    # text is never spoken with injected markup.
                                     if listener_state["pending"] and delta.get("content"):
                                         delta = dict(delta)
-                                        delta["content"] = "\n\n" + delta["content"]
+                                        original = delta["content"]
+                                        delta["_tts_skip_content"] = original
+                                        delta["content"] = "\n\n" + original
                                         listener_state["pending"] = False
                                     original_listener(inner_chat_log, delta)
 

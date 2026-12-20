@@ -85,7 +85,14 @@ def _is_public_url_blocking(url: str) -> tuple[bool, str]:
     except Exception as err:
         return False, f"hostname {host} does not resolve ({err})"
     for entry in resolved:
-        addr = entry[2][0]
+        # C3H3-AI ux-fix: getaddrinfo tuples are
+        # (family, socktype, proto, canonname, sockaddr); the IP is entry[4][0].
+        # The old entry[2][0] indexed the proto int -> "'int' object is not
+        # subscriptable". Guard the shape so an odd tuple can't crash the fetch.
+        try:
+            addr = entry[4][0]
+        except (IndexError, TypeError):
+            continue
         try:
             ip = ipaddress.ip_address(addr)
         except ValueError:
