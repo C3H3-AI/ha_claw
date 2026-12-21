@@ -12,7 +12,7 @@ from homeassistant.helpers.event import async_track_time_interval
 
 LOGGER = logging.getLogger(__name__)
 
-REPO_FULL_NAME = "ha-china/ha_claw"
+REPO_FULL_NAME = "C3H3-AI/ha_claw"
 
 GH_PROXY = "https://gh-proxy.org/"
 GITHUB_DOWNLOAD_HOSTS = (

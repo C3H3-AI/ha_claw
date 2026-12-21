@@ -170,7 +170,7 @@ Different models vary in capability (smaller local models may not be able to com
 
 ### HACS (Recommended)
 
-<a href="https://my.home-assistant.io/redirect/hacs_repository/?owner=ha-china&repository=ha_claw&category=integration"><img src="https://my.home-assistant.io/badges/hacs_repository.svg" alt="Open in HACS" /></a>
+<a href="https://my.home-assistant.io/redirect/hacs_repository/?owner=C3H3-AI&repository=ha_claw&category=integration"><img src="https://my.home-assistant.io/badges/hacs_repository.svg" alt="Open in HACS" /></a>
 
 Click the button above to install directly via HACS, then restart Home Assistant.
 
@@ -266,7 +266,7 @@ It transforms HA's conversation pipeline via the Hook mechanism, enabling Shell 
 **Design Philosophy**: Opening up these permissions is primarily about fully unleashing the host machine's performance and capabilities — letting AI truly become the "butler" of your home, rather than a chatbot limited to simple operations. I've seen others recreate bridge layers inside add-ons or separate containers, wasting all the super-powers that HA already natively supports.
 
 **Security Guarantees**:
-- The entire codebase is 100% open source; every line of logic can be audited on [GitHub](https://github.com/ha-china/ha_claw)
+- The entire codebase is 100% open source; every line of logic can be audited on [GitHub](https://github.com/C3H3-AI/ha_claw)
 - All user data (Workspace, Skill, Memory) is stored in HA's `.storage/claw_assistant/` directory, covered by your backup strategy, and will not be lost
 - No dependency on any third-party cloud services (except your AI model); no data is uploaded
 - The self-edit mechanism (ProposeSelfEdit) requires human approval; the AI cannot silently modify itself
@@ -298,7 +298,7 @@ No. After removing the integration, all Hooks automatically revert and HA return
 ---
 
 ## Source Code & Feedback
-- **Maintainer**: [@knoop7](https://github.com/knoop7)
+- **Fork Maintainer**: [@C3H3-AI](https://github.com/C3H3-AI) · 上游作者 [@knoop7](https://github.com/knoop7)
 
 ---
 
@@ -314,4 +314,3 @@ No. After removing the integration, all Hooks automatically revert and HA return
 - `/menu` 飞书交互式命令菜单卡片
 
 > ⚠️ **重要**：上游已于 2026-08-20 通过 [PR #19](https://github.com/ha-china/ha_claw/pull/19) 将上述功能的承载提交（PR #16）整体 revert，上游版本回退至 9.2.0。**本 fork 是该功能线的唯一延续**——请勿直接 `git merge upstream/master`，会把上述功能全部删除。后续只从上游 cherry-pick 独立 bugfix，且需逐个确认不触碰 G1–G7 相关文件（`runtime/storage/rules_store.py`、`approval_store.py`、`audit_store.py`、`authorization.py`、`pending_insights.py`、`heartbeat_ticker.py` 等）。
-
