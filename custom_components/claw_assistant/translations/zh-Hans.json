@@ -65,17 +65,12 @@
         "title": "配置中心",
         "description": "选择要管理的功能区域",
         "menu_options": {
-          "agent_settings": "配置智能代理 ｜ 首要、后备、总结链路",
-          "conversation_settings": "调整对话风格 ｜ 显示、流式与维度",
-          "workspace_editor": "编辑工作文档 ｜ 主提示词与技能资料",
-          "skill_editor": "管理安装技能 ｜ 动态查看与编辑",
-          "conversation_manager": "对话管理 ｜ 历史记录与统计",
-          "plugin_manager": "管理安装插件 ｜ Hermes 兼容插件",
-          "rules_editor": "硬边界规则 ｜ 强制约束与安全红线",
-          "members": "成员与权限 ｜ 角色分级与操作确认",
-          "scheduled_tasks": "定时任务 ｜ 自动跟进任务管理",
-          "learning": "学习 ｜ 被动学习与规律确认",
-          "dynamic": "动态 ｜ 操作历史与审计日志"
+          "group_talk": "对话 ｜ 代理、风格与聊天",
+          "group_ability": "能力 ｜ 技能、插件与文档",
+          "group_security": "安全 ｜ 规则、成员与提案",
+          "group_smart": "智能 ｜ 定时任务与学习",
+          "group_activity": "动态 ｜ 操作历史与审计",
+          "group_about": "关于 ｜ 状态与版本"
         }
       },
       "members": {
@@ -457,9 +452,61 @@
         "description": "**被动学习**\n查看 AI 从日常对话中发现的规律候选（如定时关灯），确认后写入长期记忆；含实体/操作的建议同时加入免确认白名单。\n\n与「规则」的区别：这里是 AI 自动发现的规律候选，确认后写入长期记忆；「规则」页是手动设定的硬边界约束。",
         "data": {}
       },
+      "proposals_editor": {
+        "title": "自我修改提案",
+        "description": "**自我修改提案**\nAI 通过 ProposeSelfEdit 提交的修改提案（skill / guide / memory），确认后才写入。拒绝或批准都会记入变更日志。\n\n提案仅写 markdown 到 pending 目录，未经人工批准不会生效。",
+        "data": {}
+      },
       "dynamic": {
         "title": "动态",
         "description": "**操作历史与审计日志**\n记录每次 AI 工具调用的策略决策（ALLOW / CONFIRM / DENY）与人工批准结果，最新在前。\n可按决策类型筛选，用于追溯与安全审查。",
+        "data": {}
+      },
+      "group_talk": {
+        "title": "对话",
+        "description": "配置 AI 代理、对话风格，以及管理历史对话。",
+        "menu_options": {
+          "agent_settings": "配置智能代理 ｜ 首要、后备、总结链路",
+          "conversation_settings": "调整对话风格 ｜ 显示、流式与维度",
+          "conversation_manager": "对话管理 ｜ 历史记录与统计"
+        }
+      },
+      "group_ability": {
+        "title": "能力",
+        "description": "管理技能、插件与工作文档。",
+        "menu_options": {
+          "skill_editor": "管理安装技能 ｜ 动态查看与编辑",
+          "plugin_manager": "管理安装插件 ｜ Hermes 兼容插件",
+          "workspace_editor": "编辑工作文档 ｜ 主提示词与技能资料"
+        }
+      },
+      "group_security": {
+        "title": "安全",
+        "description": "硬边界规则、成员权限与自我修改提案。",
+        "menu_options": {
+          "rules_editor": "硬边界规则 ｜ 强制约束与安全红线",
+          "members": "成员与权限 ｜ 角色分级与操作确认",
+          "proposals_editor": "自我修改提案 ｜ 查看并批准 AI 的自我修改"
+        }
+      },
+      "group_smart": {
+        "title": "智能",
+        "description": "定时任务与被动学习。",
+        "menu_options": {
+          "scheduled_tasks": "定时任务 ｜ 自动跟进任务管理",
+          "learning": "学习 ｜ 被动学习与规律确认"
+        }
+      },
+      "group_activity": {
+        "title": "动态",
+        "description": "操作历史与审计日志。",
+        "menu_options": {
+          "dynamic": "操作历史与审计日志"
+        }
+      },
+      "group_about": {
+        "title": "关于",
+        "description": "面板状态与版本信息。",
         "data": {}
       }
     },

@@ -65,17 +65,12 @@
         "title": "Configuration Center",
         "description": "Select a feature area to manage",
         "menu_options": {
-          "agent_settings": "Configure AI Agents | Primary, fallback, summarizer chain",
-          "conversation_settings": "Tune Conversation Style | Display, streaming & dimensions",
-          "workspace_editor": "Edit Workspace Docs | Master prompt & skill library",
-          "skill_editor": "Manage Installed Skills | Live view & edit",
-          "conversation_manager": "Conversations | History & statistics",
-          "plugin_manager": "Manage Plugins | Hermes compatible plugins",
-          "rules_editor": "Hard Boundary Rules | Constraints & safety red lines",
-          "members": "Members & Permissions | Roles and operation confirmation",
-          "scheduled_tasks": "Scheduled Tasks | Manage follow-up tasks",
-          "learning": "Learning | Passive insights & confirmation",
-          "dynamic": "Activity | Operation history & audit log"
+          "group_talk": "Conversation | Agents, style & chat",
+          "group_ability": "Ability | Skills, plugins & docs",
+          "group_security": "Security | Rules, members & proposals",
+          "group_smart": "Smart | Scheduled tasks & learning",
+          "group_activity": "Activity | History & audit",
+          "group_about": "About | Status & version"
         }
       },
       "members": {
@@ -457,9 +452,61 @@
         "description": "**Passive Learning**\nReview routine candidates discovered from daily conversations (e.g. turning off lights at night). Confirming writes them to long-term memory; suggestions with entity/action also join the no-confirmation whitelist.\n\nRelation to Rules: candidates here are AI-discovered and, once confirmed, written to long-term memory; the Rules tab holds manually defined hard constraints.",
         "data": {}
       },
+      "proposals_editor": {
+        "title": "Self-Edit Proposals",
+        "description": "**Self-Edit Proposals**\nReview proposals submitted by the AI via ProposeSelfEdit (skill / guide / memory). They take effect only after human approval. Approvals and rejections are recorded in the changelog.\n\nProposals only write markdown into the pending directory; nothing applies without human confirmation.",
+        "data": {}
+      },
       "dynamic": {
         "title": "Activity",
         "description": "**Operation History & Audit Log**\nEvery AI tool-call policy decision (ALLOW / CONFIRM / DENY) and human approval outcome is recorded here, newest first.\nFilter by decision type for traceability and security review.",
+        "data": {}
+      },
+      "group_talk": {
+        "title": "Conversation",
+        "description": "Configure AI agents, conversation style, and manage chat history.",
+        "menu_options": {
+          "agent_settings": "Agent Settings | Primary, fallback, summary",
+          "conversation_settings": "Conversation Style | Display, streaming & dimensions",
+          "conversation_manager": "Chat History | Records & statistics"
+        }
+      },
+      "group_ability": {
+        "title": "Ability",
+        "description": "Manage skills, plugins, and workspace documents.",
+        "menu_options": {
+          "skill_editor": "Installed Skills | View & edit",
+          "plugin_manager": "Installed Plugins | Hermes-compatible",
+          "workspace_editor": "Workspace Docs | Prompts & skill materials"
+        }
+      },
+      "group_security": {
+        "title": "Security",
+        "description": "Hard rules, member permissions, and self-edit proposals.",
+        "menu_options": {
+          "rules_editor": "Hard Rules | Constraints & safety red lines",
+          "members": "Members & Permissions | Roles & confirmation",
+          "proposals_editor": "Self-Edit Proposals | Review & approve AI edits"
+        }
+      },
+      "group_smart": {
+        "title": "Smart",
+        "description": "Scheduled tasks and passive learning.",
+        "menu_options": {
+          "scheduled_tasks": "Scheduled Tasks | Auto follow-up",
+          "learning": "Learning | Passive learning & pattern confirmation"
+        }
+      },
+      "group_activity": {
+        "title": "Activity",
+        "description": "Operation history and audit log.",
+        "menu_options": {
+          "dynamic": "Activity | Operation history & audit"
+        }
+      },
+      "group_about": {
+        "title": "About",
+        "description": "Panel status and version info.",
         "data": {}
       }
     },

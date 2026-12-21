@@ -934,9 +934,9 @@ async def _register_dashboard_panel(hass: HomeAssistant) -> None:
     # Register dashboard JSON API view
     hass.http.register_view(ClawDashboardView)
     # Register the read-only panel HTML view (unauthenticated GET). The
-    # sidebar iframe loads this with a plain browser GET that has no Bearer
-    # token; the page's own POST calls still go to the authenticated API view
-    # and carry a Bearer token from window.parent.hass.auth.
+    # sidebar iframe loads this with a plain browser GET (no Bearer, no authSig),
+    # so a protected view would 401. The page's API calls go through the parent
+    # HA app's authenticated same-origin channel (window.parent.hass.callApi).
     hass.http.register_view(ClawDashboardPanelView)
 
     # Register sidebar panel (iframe).
@@ -1037,12 +1037,13 @@ def _resolve_claw_agent_entity(hass) -> str | None:
 class ClawDashboardPanelView(HomeAssistantView):
     """Serve the dashboard HTML shell for the sidebar iframe.
 
-    GET only, no authentication: this view returns a static HTML page with no
-    embedded secrets or state. The page performs all state reads/writes via
-    POST to ClawDashboardView (DASHBOARD_API_URL), which stays authenticated.
-    Keeping the HTML shell on a separate, unauthenticated route avoids the
-    "401: Unauthorized" produced when the iframe tried to GET the protected
-    API view, without reopening the unauthenticated POST surface.
+    GET only, no authentication: this view returns a STATIC HTML shell with NO
+    embedded secrets or state. It must stay unauthenticated because HA's iframe
+    panel loads its src with a plain browser GET (no Bearer, no authSig), so a
+    protected view would 401 and blank the panel. All API calls are made by the
+    page via the parent HA app's authenticated channel
+    (same-origin window.parent.hass.callApi) to ClawDashboardView, which stays
+    authenticated. No token is ever injected here.
     """
 
     url = DASHBOARD_PANEL_URL
@@ -1060,34 +1061,8 @@ class ClawDashboardPanelView(HomeAssistantView):
                 )
             except Exception:
                 text = "<h1>Claw dashboard file could not be read</h1>"
-            # The sidebar iframe is fully isolated: it has no HA cookie and
-            # cannot reach window.parent.hass, so its POST calls to the
-            # authenticated API view would always get 401 and the panel would
-            # spin forever ("正在加载数据..."). Inject a short-lived access
-            # token for the owner into the page so the frontend can call the
-            # API with a Bearer header. The panel itself is admin-only and
-            # served only to an authenticated HA session.
-            try:
-                token = ""
-                owner = await hass.auth.async_get_owner()
-                if owner is None:
-                    users = await hass.auth.async_get_users()
-                    owner = next((u for u in users if u.is_owner), None)
-                if owner is not None:
-                    refresh = await hass.auth.async_create_refresh_token(
-                        owner,
-                        client_id="claw_assistant_panel",
-                        client_name="Claw Dashboard Panel",
-                    )
-                    token = hass.auth.async_create_access_token(refresh)
-                if token:
-                    text = text.replace(
-                        "<script>",
-                        "<script>window.__CLAW_TOKEN__=" + json.dumps(token) + ";</script><script>",
-                        1,
-                    )
-            except Exception as err:
-                LOGGER.warning("Could not inject dashboard token: %s", err)
+            # C3H3-AI b1-fix: no token injection. The HTML shell is a static,
+            # secret-free asset; API auth flows through the parent HA session.
             return web.Response(
                 text=text,
                 content_type="text/html",
@@ -1474,6 +1449,45 @@ class ClawDashboardView(HomeAssistantView):
                 return web.json_response({"error": str(e)})
 
         # ── G3 passive learning proxy ──
+        if action in ("list_proposals", "get_proposal", "apply_proposal", "discard_proposal"):
+            # C3H3-AI ux-refactor: self-edit proposal management over the panel
+            # HTTP API (previously only available as LLM tools).
+            try:
+                from .runtime.utils import self_edit as _se
+                from .tools.self_edit_tools import _EXECUTORS as _PROPOSAL_EXECUTORS
+
+                if action == "list_proposals":
+                    items = await _se.async_list_proposals(hass)
+                    return web.json_response({"ok": True, "proposals": items})
+                if action == "get_proposal":
+                    slug = body.get("slug", "")
+                    if not slug:
+                        return web.json_response({"ok": False, "error": "missing slug"})
+                    proposal = await _se.async_read_proposal(hass, slug)
+                    return web.json_response({"ok": True, "proposal": proposal})
+                if action == "discard_proposal":
+                    slug = body.get("slug", "")
+                    ok = await _se.async_discard_proposal(hass, slug) if slug else False
+                    return web.json_response({"ok": bool(ok)})
+                # apply_proposal: approver is taken from the request where possible,
+                # never trusted blindly from the body (see W19 audit).
+                slug = body.get("slug", "")
+                if not slug:
+                    return web.json_response({"ok": False, "error": "missing slug"})
+                approver = "panel"
+                try:
+                    if request.get("hass_user") and request["hass_user"].id:
+                        approver = "panel:" + request["hass_user"].id
+                except Exception:
+                    pass
+                result = await _se.async_apply_proposal(
+                    hass, slug, _PROPOSAL_EXECUTORS, approved_by=approver
+                )
+                return web.json_response({"ok": True, **result})
+            except Exception as e:
+                LOGGER.warning("proposal action %s failed: %s", action, e)
+                return web.json_response({"ok": False, "error": str(e)})
+
         if action == "get_pending_insights":
             try:
                 result = await hass.services.async_call(
@@ -1655,6 +1669,7 @@ class ClawDashboardView(HomeAssistantView):
                         "members": "成员与权限 ｜ 角色分级与操作确认",
                         "scheduled_tasks": "定时任务 ｜ 自动跟进任务管理",
                         "learning": "学习 ｜ 被动学习与规律确认",
+                        "proposals_editor": "自我修改提案 ｜ 查看并批准 AI 的自我修改",
                     },
                 },
                 "scheduled_tasks": {
@@ -1665,6 +1680,12 @@ class ClawDashboardView(HomeAssistantView):
                 "learning": {
                     "title": "学习",
                     "description": "查看 AI 发现的规律候选，确认后写入长期记忆。",
+                    "data": {},
+                },
+                "proposals_editor": {
+                    # C3H3-AI ux-refactor: self-edit proposal review page.
+                    "title": "自我修改提案",
+                    "description": "AI 提交的自我修改提案，确认后才写入 skills / guides / memory。",
                     "data": {},
                 },
                 "ai_conversation": {"title": "AI 对话", "menu_options": {
