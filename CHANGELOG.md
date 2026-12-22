@@ -2,6 +2,13 @@
 
 所有重要改动都会记录在这个文件里。格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循 [语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [9.6.8] - 2026-12-22
+
+### 修复
+- **面板白屏/「未找到该区域」**：`get_option_schema` 失败或被 `parent.hass.callApi` 包装导致 `_schema` 为 null 时，`nodeAtPath()` 读 `menu_tree` 抛 `TypeError`；现加 null 防护，并放宽 schema 接受条件（`d.menu_tree` 存在即可）。
+- **直接打开面板 URL 的误导提示**：B1 安全修复后面板只能从 HA 侧栏打开（靠 `parent.hass.callApi` 鉴权），直接访问原显示「未找到该区域」或一直转圈；现明确提示「请从 Home Assistant 侧栏打开」。
+- 前端资源版本号对齐集成版本（`?v=9.6.8-theme6`），避免升级后浏览器缓存旧 JS。
+
 ## [9.6.7] - 2026-12-22
 
 ### 修复

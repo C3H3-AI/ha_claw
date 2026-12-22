@@ -332,6 +332,9 @@ function findNode(key, nodes) {
   return null;
 }
 function nodeAtPath(path) {
+  // C3H3-AI ux-fix: schema may still be null if get_option_schema failed or was
+  // wrapped by parent.hass.callApi. Never dereference null.menu_tree (white screen).
+  if (!_schema || !_schema.menu_tree) return null;
   var node = _schema.menu_tree;
   for (var i=0; i<path.length; i++) {
     var kids = node.children || {};
@@ -3009,8 +3012,32 @@ window.addEventListener('pagehide', function(){
   }
 });
 function init() {
+  // C3H3-AI ux-fix: this panel authenticates via the parent HA app's
+  // same-origin callApi (no token is embedded in the page for security).
+  // When opened directly (no parent HA), show a clear hint instead of a
+  // misleading "未找到该区域" or a spinner that never resolves.
+  var hasParentHA = false;
+  try {
+    hasParentHA = !!(window.parent && window.parent.hass &&
+      typeof window.parent.hass.callApi === 'function');
+  } catch(e) {}
+  if (!hasParentHA) {
+    var box = $('cardGrid');
+    if (box) {
+      box.innerHTML = '<div class="empty-state">'
+        + '<div class="es-icon"><ha-icon icon="mdi:view-sidebar"></ha-icon></div>'
+        + '<div class="es-title">请从 Home Assistant 侧栏打开</div>'
+        + '<div class="es-desc">出于安全考虑，本面板需通过 HA 侧栏菜单打开才能加载数据。<br>直接访问此地址无法获取登录状态。请在 Home Assistant 左侧菜单中点击 Claw Assistant。</div>'
+        + '</div>';
+    }
+    var t = $('sTxt'); if (t) t.textContent = '需在侧栏打开';
+    setStatus(false);
+    return;
+  }
   api({action:'get_option_schema'}).then(function(d){
-    if (d && d.ok) { _schema = d; _agents = d.agents || []; }
+    // Accept when the payload actually carries a menu_tree; don't rely solely on
+    // d.ok (callApi may wrap/strip it). A schema without menu_tree is unusable.
+    if (d && d.menu_tree) { _schema = d; _agents = d.agents || []; }
     // C3H3-AI ux-fix: guard _schema — a failed get_option_schema leaves it null.
     var cv=$('caVersion'); if(cv) cv.textContent=(_schema && _schema.claw_assistant_version) || '?';
     refreshNow();
