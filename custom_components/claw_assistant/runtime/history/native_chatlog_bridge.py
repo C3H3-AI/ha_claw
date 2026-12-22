@@ -98,7 +98,9 @@ async def _delta_stream(
     if thought or tool_results:
         yield {"role": "assistant"}
         if thought:
-            yield {"thinking_content": thought}
+            # C3H3-AI w38-fix: mark thinking as TTS-skip so the pipeline's
+            # tts_filtered_listener never speaks the reasoning text.
+            yield {"thinking_content": thought, "_claw_skip_tts": True}
         if tool_results:
             yield {"tool_calls": _build_external_tool_inputs(tool_results)}
             for index, item in enumerate(tool_results):
@@ -200,7 +202,7 @@ async def emit_live_thinking_delta(hass, *, agent_id: str, thought: str) -> bool
         return False
     return await _emit_delta_stream(
         agent_id,
-        [{"role": "assistant"}, {"thinking_content": thought}],
+        [{"role": "assistant"}, {"thinking_content": thought, "_claw_skip_tts": True}],
     )
 
 

@@ -292,6 +292,14 @@ def patch_local_intents(hass: HomeAssistant) -> None:
 
                 speech_text = result.speech.get("plain", {}).get("speech", "")
                 if speech_text:
+                    # C3H3-AI w38-fix: last line of defence for TTS. HA 2026.10+
+                    # moved text_to_speech off PipelineRun, so the old TTS hook
+                    # never mounted; clean the spoken text at the speech exit.
+                    # Never let a cleaning error abort the conversation.
+                    try:
+                        speech_text = _clean_for_tts(speech_text)
+                    except Exception:
+                        pass
                     from ..output.reply_formatter import stamp_plain
                     stamp_plain(
                         result.speech.setdefault("plain", {}),
@@ -536,8 +544,14 @@ def patch_hide_tool_calls_from_pipeline(hass: HomeAssistant) -> None:
             and isinstance(delta, dict)
             and "_tts_skip_content" in delta
         ):
+            # C3H3-AI w38-fix: restore a CLEANED text as content (the old code
+            # restored the raw original, which could contain thinking/markdown
+            # and leak to TTS). Never let cleaning abort the pipeline event.
             restored = {k: v for k, v in delta.items() if k != "_tts_skip_content"}
-            restored["content"] = delta["_tts_skip_content"]
+            try:
+                restored["content"] = _clean_for_tts(delta["_tts_skip_content"])
+            except Exception:
+                restored["content"] = delta["_tts_skip_content"]
             return original_process_event(
                 self,
                 PipelineEvent(
@@ -609,34 +623,13 @@ def patch_hide_tool_calls_from_pipeline(hass: HomeAssistant) -> None:
     PipelineRun.process_event = filtered_process_event
     setattr(PipelineRun, _PIPELINE_FILTER_ORIGINAL, original_process_event)
 
-    # HA 2026.10 moved the pipeline stages out of PipelineRun; text_to_speech
-    # (and recognize_intent) live on the pipeline processor now. Skip the TTS
-    # hook when the method is gone instead of failing the whole setup.
-    if hasattr(PipelineRun, "text_to_speech"):
-        original_text_to_speech = PipelineRun.text_to_speech
-
-        async def filtered_text_to_speech(self, tts_input, override_media_path=None):
-            if tts_input and _agent_is_ours(self):
-                tts_input = _clean_for_tts(tts_input)
-            return await original_text_to_speech(
-                self, tts_input, override_media_path=override_media_path
-            )
-
-        PipelineRun.text_to_speech = filtered_text_to_speech
-        setattr(PipelineRun, "_claw_original_text_to_speech", original_text_to_speech)
-        patched_tts = True
-    else:
-        patched_tts = False
-        LOGGER.info(
-            "PipelineRun.text_to_speech is gone in this Home Assistant version; "
-            "TTS clean-up hook skipped"
-        )
+    # C3H3-AI w38-fix: removed the dead text_to_speech hook. HA 2026.10+ moved
+    # text_to_speech off PipelineRun, so hasattr() was always False and the
+    # _clean_for_tts wrapper never mounted. TTS cleaning now happens at the
+    # speech exit in patched_async_handle_intents and inside tracked_listener.
 
     setattr(PipelineRun, _PIPELINE_FILTER_PATCHED, True)
-    LOGGER.debug(
-        "Patched PipelineRun.process_event%s for claw_assistant pipelines",
-        " + text_to_speech" if patched_tts else "",
-    )
+    LOGGER.debug("Patched PipelineRun.process_event for claw_assistant pipelines")
 
 
 def unpatch_hide_tool_calls_from_pipeline() -> None:
@@ -649,13 +642,13 @@ def unpatch_hide_tool_calls_from_pipeline() -> None:
 
     PipelineRun.process_event = original_process_event
     delattr(PipelineRun, _PIPELINE_FILTER_ORIGINAL)
-    original_tts = getattr(PipelineRun, "_claw_original_text_to_speech", None)
-    if original_tts:
-        PipelineRun.text_to_speech = original_tts
+    # C3H3-AI w38-fix: no text_to_speech restore needed — the TTS hook was
+    # removed (never mounted on HA 2026.10+). Clean up the legacy marker only.
+    if hasattr(PipelineRun, "_claw_original_text_to_speech"):
         delattr(PipelineRun, "_claw_original_text_to_speech")
     if hasattr(PipelineRun, _PIPELINE_FILTER_PATCHED):
         delattr(PipelineRun, _PIPELINE_FILTER_PATCHED)
-    LOGGER.debug("Restored PipelineRun.process_event + text_to_speech after claw_assistant unload")
+    LOGGER.debug("Restored PipelineRun.process_event after claw_assistant unload")
 
 
 def patch_strip_thinking_content_serialization(hass: HomeAssistant) -> None:

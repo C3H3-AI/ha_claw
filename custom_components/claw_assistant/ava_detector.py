@@ -131,7 +131,34 @@ def detect_ava_identity(
     verified = _matches_ava_registry(manufacturer, model) or _device_has_ava_fingerprint(
         hass, resolved_device_id
     )
-    if not verified:
+    # C3H3-AI w38-fix: generic ESPHome assist_satellite fallback. A voice
+    # satellite that is an ESPHome device (e.g. a dingdong mini2) has no Ava
+    # registry/fingerprint, so it used to return None and the AI got no
+    # identity prompt ("播放音乐" → "不知道在哪"). Accept it when the satellite
+    # entity belongs to this device and the device is on the esphome platform.
+    is_esphome_satellite = False
+    if not verified and resolved_satellite_id:
+        sat_entry = ent_reg.async_get(resolved_satellite_id)
+        if sat_entry is not None and sat_entry.device_id == resolved_device_id:
+            dev_entry = dr.async_get(hass).async_get(resolved_device_id)
+            if dev_entry is not None:
+                # Primary signal: the device belongs to an esphome config entry
+                # (same lookup _resolve_device_context uses for esphome_host).
+                has_esphome_entry = any(
+                    (ce := hass.config_entries.async_get_entry(eid)) is not None
+                    and ce.domain == "esphome"
+                    for eid in dev_entry.config_entries
+                )
+                is_esphome_satellite = (
+                    manufacturer == "esphome"
+                    or has_esphome_entry
+                    or any(
+                        isinstance(conn, (tuple, list)) and len(conn) >= 1
+                        and str(conn[0]).lower() == "esphome"
+                        for conn in (dev_entry.connections or set())
+                    )
+                )
+    if not verified and not is_esphome_satellite:
         return None
 
     context = _resolve_device_context(hass, device)
@@ -139,6 +166,7 @@ def detect_ava_identity(
     return {
         "verified": True,
         "platform": PLATFORM_AVA_SATELLITE,
+        "device_kind": "esphome_satellite" if is_esphome_satellite and not verified else "ava_android",
         "device_id": resolved_device_id,
         "satellite_id": resolved_satellite_id,
         "name": device.name or "",
@@ -157,7 +185,50 @@ def apply_ava_identity(conv_status: dict[str, Any], identity: dict[str, Any]) ->
     conv_status["is_voice_pipeline"] = True
 
 
+def build_esphome_satellite_system_prompt(identity: dict[str, Any]) -> str:
+    """Identity prompt for a generic ESPHome assist_satellite (non-Ava devices)."""
+    name = identity.get("name") or "this voice satellite"
+    area = identity.get("area") or ""
+    model = identity.get("model") or ""
+    satellite_id = identity.get("satellite_id") or ""
+    esphome_host = identity.get("esphome_host") or ""
+    control_entities = identity.get("control_entities") or {}
+
+    facts = [f"Device name in HA: {name}"]
+    if model:
+        facts.append(f"Model: {model}")
+    if area:
+        facts.append(f"Area / room: {area}")
+    if satellite_id:
+        facts.append(f"Satellite entity: {satellite_id}")
+    if esphome_host:
+        facts.append(f"ESPHome host (LAN IP hint): {esphome_host}")
+    facts_block = "\n".join(f"- {line}" for line in facts)
+    entities_block = _format_control_entities_block(control_entities)
+    where = f"{area}的{name}" if area else name
+
+    return (
+        "## Self-Identity (你是谁)\n"
+        f"这一轮语音来自 <{where}> 这台语音设备（Home Assistant 的 ESPHome assist_satellite）。"
+        "用户的声音由这台设备采集，你的回复会从这台设备的扬声器播放。"
+        "「这里」「这边」「本机」「我这边」在本轮默认指这台设备所在的房间/位置。\n"
+        f"{facts_block}\n"
+        "## Self-Capability (你能做什么)\n"
+        "你可以调用 Home Assistant 工具/服务控制设备和查询状态；优先用 HA entity 服务，"
+        "不要臆造 entity_id。下列是已注册到本机的可控实体，控制时只用这些 ID：\n"
+        f"{entities_block}\n"
+        "## Behavior Rules\n"
+        "1. 用户说「播放音乐」「放首歌」「这里/这边开灯」等，默认指这台设备所在房间；"
+        "先查该区域的媒体播放器/灯等实体再操作，实体缺失时如实说明，但不说「不知道在哪」。\n"
+        "2. 执行完用一句话口语确认；失败也用一句话说明原因，不念 entity_id、命令或 URL。\n"
+        "3. 语音回复：一段话、纯文本、无 markdown / list / emoji / 标点堆。\n"
+        "4. 不编造状态；需要具体数值时先查询实体再回答。"
+    ).strip()
+
+
 def build_ava_voice_system_prompt(identity: dict[str, Any]) -> str:
+    if identity.get("device_kind") == "esphome_satellite":
+        return build_esphome_satellite_system_prompt(identity)
     name = identity.get("name") or "Ava voice satellite"
     model = identity.get("model") or "Android"
     sw_version = identity.get("sw_version") or ""

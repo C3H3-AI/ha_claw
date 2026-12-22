@@ -2,6 +2,12 @@
 
 所有重要改动都会记录在这个文件里。格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循 [语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [9.6.7] - 2026-12-22
+
+### 修复
+- **语音播报不再念出思考过程**：HA 2026.10 起把 `text_to_speech` 从 `PipelineRun` 移走，旧的 TTS 清洗 hook 实际从未挂载；现改为在 speech 出口统一清洗，并给 thinking 增量加跳过标记，避免思考/推理内容被念出。
+- **ESPHome 语音卫星（如叮咚 mini2）现在有设备身份提示词**：此前只有 Android Ava 设备才会生成身份提示词，ESPHome 卫星被识别门槛挡掉，AI 不知道自己挂在哪台设备/哪个房间，播放音乐时答"不知道在哪"；现为 ESPHome 卫星生成含房间与设备名的身份提示词，播放/开灯等默认指当前设备所在房间。
+
 ## [9.6.6] - 2026-12-21
 
 ### 变更

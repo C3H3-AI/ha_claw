@@ -1120,11 +1120,17 @@ def _install_recognize_intent_hook(hass) -> None:
             listener = kwargs.get("chat_log_delta_listener")
             if listener is not None:
                 def _tts_filtered_listener(chat_log, delta):
-                    if (
+                    # C3H3-AI w38-fix: also intercept thinking_content deltas —
+                    # reasoning text must never reach TTS, even if a producer
+                    # forgot to set _claw_skip_tts.
+                    is_skip = (
                         isinstance(delta, dict)
-                        and delta.get("_claw_skip_tts")
-                        and delta.get("content")
-                    ):
+                        and (
+                            (delta.get("_claw_skip_tts") and delta.get("content"))
+                            or "thinking_content" in delta
+                        )
+                    )
+                    if is_skip:
                         event_delta = dict(delta)
                         event_delta.pop("_claw_skip_tts", None)
                         self.process_event(
@@ -1262,8 +1268,17 @@ def _install_recognize_intent_hook(hass) -> None:
                                     if listener_state["pending"] and delta.get("content"):
                                         delta = dict(delta)
                                         original = delta["content"]
+                                        # C3H3-AI w38-fix: clean before writing back
+                                        # so continuation-turn TTS never speaks raw
+                                        # markdown/thinking. Fall back to original.
+                                        spoken = original
+                                        try:
+                                            from .patches import _clean_for_tts
+                                            spoken = _clean_for_tts(original)
+                                        except Exception:
+                                            pass
                                         delta["_tts_skip_content"] = original
-                                        delta["content"] = "\n\n" + original
+                                        delta["content"] = "\n\n" + spoken
                                         listener_state["pending"] = False
                                     original_listener(inner_chat_log, delta)
 
