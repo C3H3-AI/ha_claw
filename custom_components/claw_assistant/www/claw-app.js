@@ -38,6 +38,21 @@
         var scheme = cs.getPropertyValue('color-scheme') || '';
         if (scheme && scheme.indexOf('dark') >= 0) return 'dark';
         if (p.classList && p.classList.contains('ha-dark')) return 'dark';
+        // C3H3-AI ux-fix: some mobile HA WebViews render a dark HA theme but
+        // do not report color-scheme:dark. Detect from the parent's actual
+        // background brightness so --txt stays light on dark cards.
+        var bg = (cs.getPropertyValue('--primary-background-color') || '').trim();
+        var m = bg.match(/^#([0-9a-f]{3}|[0-9a-f]{6})$/i);
+        if (m) {
+          var hex = m[1].length === 3
+            ? m[1][0]+m[1][0]+m[1][1]+m[1][1]+m[1][2]+m[1][2]
+            : m[1];
+          var r = parseInt(hex.slice(0,2),16)/255;
+          var g = parseInt(hex.slice(2,4),16)/255;
+          var bl = parseInt(hex.slice(4,6),16)/255;
+          var lum = 0.2126*r + 0.7152*g + 0.0722*bl;
+          if (lum < 0.4) return 'dark';
+        }
       }
     } catch(e) {}
     try {

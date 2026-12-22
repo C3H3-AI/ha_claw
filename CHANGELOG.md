@@ -2,6 +2,12 @@
 
 所有重要改动都会记录在这个文件里。格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循 [语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [9.6.10] - 2026-12-22
+
+### 修复
+- **语音播报又念出"星号/思想气球/正在思考"**：`filtered_process_event` 此前把 `_tts_skip_content` 清洗后放回 `content`，而 HA 流式 TTS 直接消费 INTENT_PROGRESS 的 `delta.content`，导致进度/思考文本被念出。现改为彻底丢弃 skip 事件的 `content`（前端进度仍走 `fire_live_progress` 事件总线）。
+- **手机 HA App 深色主题下列表文字看不见**：`getEffectiveTheme` 仅凭 `color-scheme` 字符串判亮暗，部分手机 WebView 深色背景却报亮色，导致 `--txt` 取深黑。现增加父框架背景亮度判断，亮度低时判暗色。
+
 ## [9.6.9] - 2026-12-22
 
 ### 修复

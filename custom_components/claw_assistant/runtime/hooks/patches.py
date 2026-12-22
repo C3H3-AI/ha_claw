@@ -544,14 +544,16 @@ def patch_hide_tool_calls_from_pipeline(hass: HomeAssistant) -> None:
             and isinstance(delta, dict)
             and "_tts_skip_content" in delta
         ):
-            # C3H3-AI w38-fix: restore a CLEANED text as content (the old code
-            # restored the raw original, which could contain thinking/markdown
-            # and leak to TTS). Never let cleaning abort the pipeline event.
-            restored = {k: v for k, v in delta.items() if k != "_tts_skip_content"}
-            try:
-                restored["content"] = _clean_for_tts(delta["_tts_skip_content"])
-            except Exception:
-                restored["content"] = delta["_tts_skip_content"]
+            # C3H3-AI w38-fix2: NEVER restore _tts_skip_content back into
+            # "content". HA's streaming TTS consumes INTENT_PROGRESS delta
+            # "content" directly (default_pipeline.py:815), so restoring even
+            # cleaned progress/thinking text makes the speaker say "星号 /
+            # 思想气球 / 正在思考". Frontend progress is delivered separately
+            # via fire_live_progress, so dropping content here is safe.
+            restored = {
+                k: v for k, v in delta.items()
+                if k not in ("_tts_skip_content", "content")
+            }
             return original_process_event(
                 self,
                 PipelineEvent(

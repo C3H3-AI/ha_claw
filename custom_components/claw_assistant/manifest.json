@@ -32,5 +32,5 @@
     "voluptuous-serialize>=2.6.0"
   ],
   "single_config_entry": false,
-  "version": "9.6.9"
+  "version": "9.6.10"
 }
