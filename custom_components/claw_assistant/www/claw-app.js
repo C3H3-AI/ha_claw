@@ -2840,15 +2840,28 @@ if(!window.__edWinBound){ window.__edWinBound=true; document.addEventListener('m
 // C3H3-AI ux-fix: auth-expired state. Set when the API returns 401 so the
 // 30s poll can stop and the UI can show one clear message instead of spinning.
 var _clawAuthExpired = false;
+// C3H3-AI ux-fix: locate the HA object in the parent frame. In real HA the
+// hass object is NOT at window.parent.hass — it lives on the <home-assistant>
+// element. Support both so the sidebar iframe actually works.
+function _parentHA() {
+  try {
+    var p = window.parent;
+    if (!p || p === window) return null;
+    if (p.hass && typeof p.hass.callApi === 'function') return p.hass;
+    var haEl = p.document && p.document.querySelector('home-assistant');
+    if (haEl && haEl.hass && typeof haEl.hass.callApi === 'function') return haEl.hass;
+  } catch(e) {}
+  return null;
+}
 function api(body) {
   // C3H3-AI b1-fix: all API calls go through the parent HA app's authenticated
   // same-origin channel. No token is injected into this page anymore. The
-  // sidebar iframe has allow-same-origin, so window.parent.hass.callApi is
-  // available and uses the current logged-in user's HA session (least privilege).
+  // sidebar iframe has allow-same-origin; use the parent HA object (see _parentHA).
   var apiPath = API.replace(/^\/api\//, '');
   try {
-    if (window.parent && window.parent.hass && typeof window.parent.hass.callApi === 'function') {
-      return window.parent.hass.callApi('POST', apiPath, body).catch(function(e){
+    var ha = _parentHA();
+    if (ha) {
+      return ha.callApi('POST', apiPath, body).catch(function(e){
         var msg = String(e && e.message || e || '请求失败');
         // Preserve the auth-expired semantics used by refreshNow().
         if (msg.indexOf('401') >= 0 || msg.indexOf('Unauthorized') >= 0) {
@@ -3016,12 +3029,7 @@ function init() {
   // same-origin callApi (no token is embedded in the page for security).
   // When opened directly (no parent HA), show a clear hint instead of a
   // misleading "未找到该区域" or a spinner that never resolves.
-  var hasParentHA = false;
-  try {
-    hasParentHA = !!(window.parent && window.parent.hass &&
-      typeof window.parent.hass.callApi === 'function');
-  } catch(e) {}
-  if (!hasParentHA) {
+  if (!_parentHA()) {
     var box = $('cardGrid');
     if (box) {
       box.innerHTML = '<div class="empty-state">'

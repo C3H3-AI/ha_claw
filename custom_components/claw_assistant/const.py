@@ -1,5 +1,5 @@
 DOMAIN = "claw_assistant"
-VERSION = "9.6.8"
+VERSION = "9.6.9"
 
 # ── Entry types (single-domain dual-entry) ──
 CONF_ENTRY_TYPE = "entry_type"

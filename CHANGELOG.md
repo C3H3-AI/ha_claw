@@ -2,6 +2,11 @@
 
 所有重要改动都会记录在这个文件里。格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循 [语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [9.6.9] - 2026-12-22
+
+### 修复
+- **从 HA 侧栏打开面板仍显示不出来**：真实 HA 里 `hass` 对象不在 `window.parent.hass`，而在 `<home-assistant>` 元素上；此前的鉴权与"是否在侧栏"检测都读 `window.parent.hass`，恒为 false，导致侧栏面板被误判为"直接打开"、API 也拿不到会话。现新增 `_parentHA()` 兼容两处，侧栏面板正常渲染。
+
 ## [9.6.8] - 2026-12-22
 
 ### 修复
