@@ -1393,13 +1393,14 @@ async def run_agent_fallback_chain(
                             title_agent_ids=title_agent_ids,
                         )
                         from ..output.reply_formatter import stamp_plain
+                        _is_voice = bool(get_conversation_status(hass).get("is_voice_pipeline"))
                         stamp_plain(
                             internal_result.response.speech.setdefault("plain", {}),
                             agent_name=agent_name,
                             agent_id=ha_internal_agent,
                             text=response_text,
                             language=language,
-                            add_prefix=conversation_mode != CONVERSATION_MODE_NO_NAME,
+                            add_prefix=(conversation_mode != CONVERSATION_MODE_NO_NAME) and not _is_voice,
                         )
                         LOGGER.info(
                             "HA internal LLM handled the request successfully: %s...",

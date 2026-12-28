@@ -172,13 +172,21 @@ async def process_ai_summary(
         if len(primary_responses) < 2 or base_result is None:
             return None
 
+        from ...core.state import get_conversation_status
+        _is_voice = bool(get_conversation_status(hass).get("is_voice_pipeline"))
         labels = reply_labels(language_of(base_result))
         reply_word = labels["reply"]
         from .reply_formatter import format_reply_speech
-        combined_responses = "\n\n\u200b---\n\n".join(
-            format_reply_speech(response['agent_name'], response['response'], language_of(base_result))
-            for response in primary_responses
-        )
+        if _is_voice:
+            # Voice replies are spoken aloud; never prepend "(Model) 回复:".
+            combined_responses = "\n\n\u200b---\n\n".join(
+                response['response'] for response in primary_responses
+            )
+        else:
+            combined_responses = "\n\n\u200b---\n\n".join(
+                format_reply_speech(response['agent_name'], response['response'], language_of(base_result))
+                for response in primary_responses
+            )
         if (
             base_result.response
             and base_result.response.speech
@@ -243,15 +251,19 @@ async def process_ai_summary(
                 if multi_agent_summary:
                     for response in primary_responses:
                         combined_responses += (
-                            format_reply_speech(response['agent_name'], response['response'], language_of(base_result))
+                            (response['response'] if _is_voice else format_reply_speech(
+                                response['agent_name'], response['response'], language_of(base_result)))
                             + "\n\n---\n\n"
                         )
                     if analysis_part:
                         combined_responses += f"{analysis_part}\n\n---\n\n"
-                    from .reply_formatter import format_labeled_speech
-                    combined_responses += format_labeled_speech(
-                        summary_agent_name, summary_part, summary_word
-                    )
+                    if _is_voice:
+                        combined_responses += summary_part
+                    else:
+                        from .reply_formatter import format_labeled_speech
+                        combined_responses += format_labeled_speech(
+                            summary_agent_name, summary_part, summary_word
+                        )
 
                 if conversation_mode == CONVERSATION_MODE_DETAILED:
                     detailed = combined_responses or format_labeled_speech(
@@ -266,6 +278,12 @@ async def process_ai_summary(
                             summary_agent_name, summary_part, summary_word
                         )
                     )
+                if _is_voice and conversation_mode != CONVERSATION_MODE_NO_NAME:
+                    # Strip any "(Model) 回复:" or "(Model) 总结:" prefixes from
+                    # the final spoken string in voice pipelines.
+                    from .reply_formatter import strip_reply_prefix
+                    spoken = summary_result.response.speech["plain"]["speech"]
+                    summary_result.response.speech["plain"]["speech"] = strip_reply_prefix(spoken)
                 else:
                     summary_result.response.speech["plain"]["speech"] = summary_part
 

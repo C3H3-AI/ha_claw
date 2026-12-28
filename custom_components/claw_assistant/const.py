@@ -1,12 +1,12 @@
-DOMAIN = "claw_assistant"
-VERSION = "9.6.10"
+﻿DOMAIN = "claw_assistant"
+VERSION = "9.7.0"
 
-# ── Entry types (single-domain dual-entry) ──
+# 鈹€鈹€ Entry types (single-domain dual-entry) 鈹€鈹€
 CONF_ENTRY_TYPE = "entry_type"
 ENTRY_TYPE_CORE = "core"
 ENTRY_TYPE_DASHBOARD = "dashboard"
 
-# ── Dashboard constants ──
+# 鈹€鈹€ Dashboard constants 鈹€鈹€
 DASHBOARD_DOMAIN = DOMAIN
 DASHBOARD_VFAB_URL = f"/api/{DOMAIN}/voice_fab.js"
 DASHBOARD_API_URL = f"/api/{DOMAIN}/dashboard"

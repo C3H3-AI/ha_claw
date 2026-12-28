@@ -797,13 +797,17 @@ async def _execute_conversation_turn_inner(
             )
             if final_text:
                 effective_agent_id = agent_id or DEFAULT_FALLBACK_AGENT_ID
+                # C3H3-AI ux-fix: voice replies are spoken aloud, so never
+                # prefix them with "(Model) 回复:" — that would be read out.
+                # Text/panel conversations still honor conversation_mode.
+                _is_voice = bool(get_conversation_status(hass).get("is_voice_pipeline"))
                 stamp_plain(
                     plain,
                     agent_name=get_agent_name(hass, effective_agent_id),
                     agent_id=effective_agent_id,
                     text=final_text,
                     language=language,
-                    add_prefix=conversation_mode != CONVERSATION_MODE_NO_NAME,
+                    add_prefix=(conversation_mode != CONVERSATION_MODE_NO_NAME) and not _is_voice,
                 )
                 _, _goal_cont, _cont_prompt = await _finalize_completed_response(
                     hass,

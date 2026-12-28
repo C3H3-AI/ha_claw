@@ -301,13 +301,14 @@ def patch_local_intents(hass: HomeAssistant) -> None:
                     except Exception:
                         pass
                     from ..output.reply_formatter import stamp_plain
+                    _is_voice = bool(get_conversation_status(hass).get("is_voice_pipeline"))
                     stamp_plain(
                         result.speech.setdefault("plain", {}),
                         agent_name="Home Assistant",
                         agent_id="conversation.home_assistant",
                         text=speech_text,
                         language=getattr(user_input, "language", None),
-                        add_prefix=conversation_mode != CONVERSATION_MODE_NO_NAME,
+                        add_prefix=(conversation_mode != CONVERSATION_MODE_NO_NAME) and not _is_voice,
                     )
 
         return result

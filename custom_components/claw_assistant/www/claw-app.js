@@ -1,4 +1,62 @@
 /* C3H3-AI ux-refactor: extracted from claw_control.html inline scripts */
+
+// ── SVG icon set (self-drawn, currentColor) ──
+// <ha-icon> is NOT defined inside the panel iframe (the panel is a standalone
+// document, HA's custom elements never register there), so every icon must be
+// an inline SVG. Paths use a 24×24 viewBox, 1.8 stroke, round caps, no fill.
+var CLAW_ICON_PATHS = {
+  talk:'<path d="M20 14.5a2.5 2.5 0 0 1-2.5 2.5H9l-4 3V6.5A2.5 2.5 0 0 1 7.5 4h10A2.5 2.5 0 0 1 20 6.5z"/><path d="M8.5 9h7M8.5 12.5h4"/>',
+  ability:'<path d="M9.5 3h5v3.2c0 .9.7 1.6 1.6 1.6h3.2v5h-3.2c-.9 0-1.6.7-1.6 1.6V18h-5v-3.2c0-.9-.7-1.6-1.6-1.6H4.7V8.2h3.2c.9 0 1.6-.7 1.6-1.6z"/>',
+  security:'<path d="M12 3.2 19 6v5.4c0 4.1-2.8 7.7-7 9.4-4.2-1.7-7-5.3-7-9.4V6z"/><path d="m9 12 2.2 2.2L15.2 10"/>',
+  smart:'<path d="M12 3.5 14 9l5.5 2-5.5 2-2 5.5-2-5.5L4.5 11 10 9z"/><path d="M18.5 16.5v3M17 18h3"/>',
+  activity:'<path d="M4 18V8M9 18V5M14 18v-7M19 18V9"/><path d="M3 20.5h18"/>',
+  about:'<circle cx="12" cy="12" r="8.5"/><path d="M12 10.6v5"/><path d="M12 7.6h.01"/>',
+  agent:'<rect x="5" y="7" width="14" height="11" rx="2.5"/><path d="M9 12h.01M15 12h.01"/><path d="M9.5 15h5"/><path d="M12 4v3"/>',
+  sliders:'<path d="M5 7h14M5 12h14M5 17h14"/><circle cx="9" cy="7" r="2"/><circle cx="15" cy="12" r="2"/><circle cx="10" cy="17" r="2"/>',
+  chat:'<path d="M20 14.5a2.5 2.5 0 0 1-2.5 2.5H9l-4 3V6.5A2.5 2.5 0 0 1 7.5 4h10A2.5 2.5 0 0 1 20 6.5z"/><path d="M8.5 9h7M8.5 12.5h4"/>',
+  user:'<circle cx="12" cy="8" r="3.5"/><path d="M5 20c0-3.6 3.1-6.5 7-6.5s7 2.9 7 6.5"/>',
+  users:'<circle cx="9" cy="8.5" r="3"/><path d="M3.5 19c0-3 2.5-5.5 5.5-5.5s5.5 2.5 5.5 5.5"/><path d="M16 5.6a3 3 0 0 1 0 5.8"/><path d="M17.5 19h3c0-2.4-1.4-4.3-3.4-5.1"/>',
+  doc:'<path d="M6 3.5h8l4 4v13H6z"/><path d="M14 3.5v4h4"/><path d="M9 12h6M9 15.5h6"/>',
+  rocket:'<path d="M12 3c3.2 1.7 5 4.9 5 8.5 0 1.9-.5 3.6-1.4 5H8.4A9.5 9.5 0 0 1 7 11.5C7 7.9 8.8 4.7 12 3z"/><circle cx="12" cy="10" r="1.6"/><path d="M8.4 16.5 6 19.5M15.6 16.5 18 19.5"/>',
+  heart:'<path d="M12 20s-7-4.4-7-9.2A4.3 4.3 0 0 1 12 8a4.3 4.3 0 0 1 7 2.8C19 15.6 12 20 12 20z"/><path d="M5 13h3l1.5-2.5 2.5 4 1.5-2.5H19"/>',
+  badge:'<rect x="4" y="5" width="16" height="14" rx="2.5"/><circle cx="9.5" cy="11" r="1.8"/><path d="M13.5 10h4M13.5 13.5h3M6.5 16.5c.6-1.2 1.7-1.8 3-1.8s2.4.6 3 1.8"/>',
+  brain:'<path d="M12 5.5a3 3 0 0 0-5.6 1.2A3 3 0 0 0 5 12a3 3 0 0 0 1.7 4.8A2.8 2.8 0 0 0 12 18z"/><path d="M12 5.5a3 3 0 0 1 5.6 1.2A3 3 0 0 1 19 12a3 3 0 0 1-1.7 4.8A2.8 2.8 0 0 1 12 18z"/><path d="M12 5.5v13"/>',
+  smile:'<circle cx="12" cy="12" r="8.5"/><path d="M8.5 14c.9 1.4 2.1 2 3.5 2s2.6-.6 3.5-2"/><path d="M9 9.5h.01M15 9.5h.01"/>',
+  tools:'<path d="m14.5 6.5 3-3a4 4 0 0 1-5 5L6 15l3 3 6.5-6.5a4 4 0 0 1 5-5z"/><path d="m5 16 3 3"/>',
+  bolt:'<path d="M13 2.5 5.5 13.5H11l-1 8 7.5-11H12z"/>',
+  puzzle:'<path d="M9.5 3.5h5v3c0 .8.7 1.5 1.5 1.5h3v5h-3c-.8 0-1.5.7-1.5 1.5v2.5h-5v-2.5c0-.8-.7-1.5-1.5-1.5h-3v-5h3c.8 0 1.5-.7 1.5-1.5z"/>',
+  shieldAlert:'<path d="M12 3.2 19 6v5.4c0 4.1-2.8 7.7-7 9.4-4.2-1.7-7-5.3-7-9.4V6z"/><path d="M12 8v4.5"/><path d="M12 15.6h.01"/>',
+  calendar:'<rect x="4" y="5" width="16" height="15" rx="2.5"/><path d="M4 10h16M8 3v4M16 3v4"/><path d="M12 13v3l2 1.2"/>',
+  bulb:'<path d="M9 17.5h6"/><path d="M10 20.5h4"/><path d="M12 3.5a5.5 5.5 0 0 0-3.2 10c.5.4.9 1 .9 1.7h4.6c0-.7.4-1.3.9-1.7A5.5 5.5 0 0 0 12 3.5z"/>',
+  edit:'<path d="M5 19h3l10-10-3-3L5 16z"/><path d="M14 6l3 3"/><path d="M5 19v-3"/>',
+  history:'<path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3"/><path d="M4 4.5V9h4.5"/><path d="M12 8v4l3 2"/>',
+  list:'<path d="M8 6h12M8 12h12M8 18h12"/><path d="M4 6h.01M4 12h.01M4 18h.01"/>',
+  chevRight:'<path d="m9.5 5.5 6.5 6.5-6.5 6.5"/>',
+  chevLeft:'<path d="M14.5 5.5 8 12l6.5 6.5"/>',
+  chevDown:'<path d="m6.5 9.5 5.5 5.5 5.5-5.5"/>',
+  plus:'<path d="M12 5v14M5 12h14"/>',
+  search:'<circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/>',
+  alert:'<path d="M12 3.5 21 19.5H3z"/><path d="M12 9.5v4.5"/><path d="M12 17.2h.01"/>',
+  info:'<circle cx="12" cy="12" r="8.5"/><path d="M12 10.6v5"/><path d="M12 7.6h.01"/>',
+  refresh:'<path d="M20 11a8 8 0 0 0-14.3-4.9L4 8"/><path d="M4 4v4h4"/><path d="M4 13a8 8 0 0 0 14.3 4.9L20 16"/><path d="M20 20v-4h-4"/>',
+  clock:'<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
+  sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M18.7 5.3l-1.4 1.4M6.7 17.3l-1.4 1.4"/>',
+  moon:'<path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/>',
+  theme:'<circle cx="12" cy="12" r="8.5"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17z" fill="currentColor" stroke="none"/>',
+  monitor:'<rect x="3.5" y="4.5" width="17" height="12" rx="2"/><path d="M12 16.5v3.5M8 20.5h8"/>',
+  settings:'<circle cx="12" cy="12" r="3"/><path d="M12 2.8v2.4M12 18.8v2.4M2.8 12h2.4M18.8 12h2.4M5.5 5.5l1.7 1.7M16.8 16.8l1.7 1.7M18.5 5.5l-1.7 1.7M7.2 16.8l-1.7 1.7"/>',
+  sidebar:'<rect x="3.5" y="4" width="17" height="16" rx="2.5"/><path d="M9.5 4v16"/>',
+  accountPlus:'<circle cx="10" cy="8.5" r="3"/><path d="M3.5 19c0-3 2.9-5.5 6.5-5.5 1.2 0 2.3.3 3.2.8"/><path d="M18 13.5v5M15.5 16h5"/>',
+  accountMinus:'<circle cx="10" cy="8.5" r="3"/><path d="M3.5 19c0-3 2.9-5.5 6.5-5.5 1.2 0 2.3.3 3.2.8"/><path d="M15.5 16h5"/>',
+  fileEdit:'<path d="M6 3.5h8l4 4v13H6z"/><path d="M14 3.5v4h4"/><path d="m9.5 16.5 4-4 1.8 1.8-4 4H9.5z"/>'
+};
+function svgIcon(shape, cls) {
+  return '<svg class="'+(cls||'')+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+shape+'</svg>';
+}
+function clawIcon(name, cls) {
+  return svgIcon(CLAW_ICON_PATHS[name] || CLAW_ICON_PATHS.list, cls);
+}
+
 /* ---- theme IIFE (exports window.setTheme/toggleThemeMenu/hideThemeMenu) ---- */
 /* Pull Home Assistant theme variables from the parent frame (same-origin panel)
    so this panel visually matches the user's active HA theme, and react to changes
@@ -67,7 +125,7 @@
         var cs = getComputedStyle(p);
         for (var i = 0; i < THEME_VARS.length; i++) {
           var v = cs.getPropertyValue(THEME_VARS[i]);
-          if (v && v.trim()) root.style.setProperty(THEME_VARS[i], v.trim());
+          if (v && v.trim() && !/^--(bg|card|side|txt|sec|div|pri)$/.test(THEME_VARS[i])) root.style.setProperty(THEME_VARS[i], v.trim());
         }
       }
     } catch(e) {}
@@ -84,27 +142,9 @@
   }
 
   function applyDarkOverrides(isDark) {
-    if (isDark) {
-      // C3H3-AI ux-fix: dark surfaces must be hard-coded. Injected HA vars
-      // (--primary-background-color) are LIGHT when HA itself is light, which
-      // turned the dark panel background white. Keep light mode following HA.
-      root.style.setProperty('--bg', '#0d0d0d');
-      // All dark surfaces must be fixed: a light HA theme injects LIGHT values
-      // for every one of these vars, so reading them here repaints the dark
-      // panel light (background was fixed above; card/text/side had the same bug).
-      root.style.setProperty('--card', '#1c1c1e');
-      root.style.setProperty('--side', '#272729');
-      root.style.setProperty('--txt', '#e1e1e1');
-      root.style.setProperty('--sec', '#9b9b9b');
-      root.style.setProperty('--div', 'rgba(255,255,255,0.12)');
-    } else {
-      root.style.setProperty('--bg', root.style.getPropertyValue('--primary-background-color') || '#f7f7f7');
-      root.style.setProperty('--card', root.style.getPropertyValue('--card-background-color') || '#ffffff');
-      root.style.setProperty('--side', root.style.getPropertyValue('--secondary-background-color') || '#f0f0f0');
-      root.style.setProperty('--txt', root.style.getPropertyValue('--primary-text-color') || '#212121');
-      root.style.setProperty('--sec', root.style.getPropertyValue('--secondary-text-color') || '#717171');
-      root.style.setProperty('--div', 'rgba(0,0,0,0.12)');
-    }
+    // Redesign: light/dark is switched ONLY by the root class (html.ha-dark);
+    // every surface token lives in claw.css :root / :root.ha-dark, so nothing
+    // here may write --bg/--card/--txt inline (it would beat the token sheet).
   }
 
   function updateThemeUI() {
@@ -112,8 +152,10 @@
     var effective = getEffectiveTheme();
     var btn = document.getElementById('themeBtn');
     if (btn) {
-      var icon = mode === 'auto' ? 'mdi:theme-light-dark' : (effective === 'dark' ? 'mdi:weather-sunny' : 'mdi:moon-waning-crescent');
-      btn.innerHTML = '<ha-icon id="themeIcon" icon="'+icon+'"></ha-icon><span id="themeLabel">'+(mode === 'auto' ? '自动' : (effective === 'dark' ? '暗色' : '亮色'))+'</span><ha-icon icon="mdi:chevron-down" style="margin-left:2px;--mdc-icon-size:14px;color:var(--sec)"></ha-icon>';
+      // Redesign: self-drawn SVG (ha-icon is not defined inside the panel iframe).
+      btn.innerHTML = clawIcon(mode === 'auto' ? 'theme' : (effective === 'dark' ? 'sun' : 'moon'))
+        + '<span id="themeLabel">'+(mode === 'auto' ? '自动' : (effective === 'dark' ? '暗色' : '亮色'))+'</span>'
+        + clawIcon('chevDown', 'dd-caret');
     }
     // Update dropdown active state
     var items = document.querySelectorAll('.dd-item[data-theme]');
@@ -332,8 +374,109 @@ var ICONS = {
   dynamic:'mdi:history',
   conversation_manager:'mdi:chat-outline'
 };
+// name of the SVG icon for a menu key
+function clawIconName(k){
+  if (CLAW_ICON_PATHS[k]) return k;
+  var map = {
+    group_talk:'talk', group_ability:'ability', group_security:'security', group_smart:'smart',
+    group_activity:'activity', group_about:'about',
+    conversation_settings:'sliders', conv_dialog:'sliders', conv_display:'monitor', conv_runtime:'sliders',
+    ai_conversation:'chat', 'ai_conversation':'chat', conversation_manager:'chat',
+    agent_settings:'agent', user_mapping:'users', um_pick_channel:'accountPlus', um_remove:'accountMinus',
+    workspace_editor:'doc', ws_agents:'doc', ws_bootstrap:'rocket', ws_heartbeat:'heart', ws_identity:'badge',
+    ws_memory:'brain', ws_soul:'smile', ws_tools:'tools', ws_user:'user',
+    skill_editor:'bolt', plugin_manager:'puzzle', rules_editor:'shieldAlert', members:'users',
+    scheduled_tasks:'calendar', learning:'bulb', proposals_editor:'edit', dynamic:'history'
+  };
+  return map[k] || 'list';
+}
 // C3H3-AI ux-card: sensible fallback icon so cards never show an empty slot.
-function nodeIcon(k){ return ICONS[k] || 'mdi:format-list-bulleted'; }
+// Now returns a self-drawn SVG name, rendered via nodeIconHtml().
+function nodeIcon(k){ return clawIconName(k); }
+function nodeIconHtml(k, cls){ return clawIcon(clawIconName(k), cls); }
+
+// ── Legacy <ha-icon icon="mdi:xxx"> → self-drawn SVG ──
+// Business templates still emit <ha-icon> (the element is undefined inside this
+// iframe, so it rendered as an empty box). A MutationObserver rewrites every
+// ha-icon into an inline SVG from the table below, so old templates keep
+// working untouched and new markup can use clawIcon() directly.
+var MDI_TO_CLAW = {
+  'arrow-left':'chevLeft', 'chevron-right':'chevRight', 'chevron-down':'chevDown', 'chevron-up':'chevDown',
+  'theme-light-dark':'theme', 'weather-sunny':'sun', 'moon-waning-crescent':'moon',
+  'forum':'talk', 'puzzle-outline':'ability', 'puzzle':'puzzle', 'shield-check':'security', 'shield-alert-outline':'shieldAlert',
+  'star-circle-outline':'smart', 'history':'history', 'information-outline':'about', 'information':'about',
+  'chat-settings':'chat', 'brain':'brain', 'cog':'settings', 'monitor':'monitor', 'tune-vertical':'sliders',
+  'account-group':'users', 'account-plus':'accountPlus', 'account-minus':'accountMinus', 'account':'user',
+  'file-document-outline':'doc', 'rocket-launch':'rocket', 'heart-pulse':'heart', 'badge-account':'badge',
+  'emoticon-happy':'smile', 'tools':'tools', 'lightning-bolt':'bolt', 'calendar-clock':'calendar',
+  'lightbulb-on-outline':'bulb', 'file-edit-outline':'edit', 'chat-outline':'chat', 'format-list-bulleted':'list',
+  'magnify':'search', 'plus':'plus', 'alert-circle-outline':'alert', 'alert':'alert', 'view-sidebar':'sidebar',
+  'refresh':'refresh', 'clock':'clock', 'loading':'refresh', 'pencil':'edit', 'account-edit':'edit',
+  'delete':'edit', 'delete-sweep':'edit', 'content-save':'edit', 'play':'chevRight', 'play-circle-outline':'chevRight',
+  'pause':'list', 'check':'security', 'close':'alert', 'lock-outline':'security', 'clipboard-text-clock':'history',
+  'account-circle':'user', 'chat-plus-outline':'chat', 'send':'chevRight', 'microphone':'microphone',
+  'robot-happy':'brain', 'book-check-outline':'bulb', 'eye':'search', 'fullscreen':'monitor',
+  'code-braces':'edit', 'undo':'chevLeft', 'redo':'chevRight', 'download':'arrowDown', 'format-text':'chat',
+  'toggle-switch-outline':'sliders'
+};
+// Add extra paths that only appear via MDI names.
+CLAW_ICON_PATHS.microphone = '<rect x="9" y="3.5" width="6" height="10" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0"/><path d="M12 17.5v3M9 20.5h6"/>';
+CLAW_ICON_PATHS.arrowDown = '<path d="M12 4v14"/><path d="m5.5 12.5 6.5 6.5 6.5-6.5"/>';
+function clawIconForMdi(iconName){
+  var key = String(iconName||'').replace(/^mdi:/,'');
+  if (MDI_TO_CLAW[key]) return clawIcon(MDI_TO_CLAW[key]);
+  return clawIcon('list');
+}
+function clawIconify(rootNode){
+  if (!rootNode || rootNode.nodeType !== 1) return;
+  if (window.__clawIconifying) return;
+  window.__clawIconifying = true;
+  try {
+  var list = [];
+  if (rootNode.tagName === 'HA-ICON') list.push(rootNode);
+  if (rootNode.querySelectorAll) list = list.concat(Array.prototype.slice.call(rootNode.querySelectorAll('ha-icon')));
+  for (var i=0;i<list.length;i++) {
+    var el = list[i];
+    var size = el.getAttribute('style') || '';
+    var wrap = document.createElement('span');
+    wrap.className = 'svg-ic ' + (el.className || '');
+    wrap.setAttribute('aria-hidden','true');
+    wrap.innerHTML = clawIconForMdi(el.getAttribute('icon') || '');
+    if (size) wrap.setAttribute('style', size.replace(/--mdc-icon-size\s*:\s*([^;]+);?/g, 'font-size:$1;'));
+    if (el.parentNode) el.parentNode.replaceChild(wrap, el);
+  }
+  // claw-icon placeholders (used by templates that want a name-based SVG)
+  if (rootNode.querySelectorAll) {
+    var cis = rootNode.querySelectorAll('claw-icon');
+    for (var j=0;j<cis.length;j++) {
+      var c = cis[j];
+      var s2 = document.createElement('span');
+      s2.className = 'svg-ic ' + (c.className || '');
+      s2.innerHTML = clawIcon(c.getAttribute('name') || 'list');
+      if (c.parentNode) c.parentNode.replaceChild(s2, c);
+    }
+  }
+  } finally { window.__clawIconifying = false; }
+}
+function startIconObserver(){
+  if (window.__clawIconObserver) return;
+  window.__clawIconObserver = new MutationObserver(function(muts){
+    var touched = false;
+    for (var i=0;i<muts.length;i++) {
+      var m = muts[i];
+      if (m.type === 'childList') {
+        touched = true;
+      } else if (m.type === 'attributes' && m.target && m.target.tagName === 'HA-ICON') {
+        clawIconify(m.target);
+      }
+    }
+    // A full idempotent sweep per batch is simpler and more reliable than
+    // walking addedNodes (nodes can be re-parented between mutation and callback).
+    if (touched) clawIconify(document.body);
+  });
+  window.__clawIconObserver.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['icon'] });
+  clawIconify(document.body);
+}
 // 这些节点用「分组平铺 + 可折叠卡片」渲染，而非 drill 菜单
 var GROUP_PAGES = {'ai_conversation':true, 'conversation_settings':true};
 function findNode(key, nodes) {
@@ -363,12 +506,13 @@ function renderTabs() {
   var root = _schema.menu_tree.children || {};
   var h = '';
   // C3H3-AI ux-nav: global back button (visible only below a group).
-  h += '<button class="tab tab-back" title="返回上一级" aria-label="返回上一级" onclick="navBack()"><ha-icon icon="mdi:arrow-left"></ha-icon></button>';
+  // Text label added so first-time users understand it returns to the parent level.
+  h += '<button class="tab tab-back" title="返回上一级" aria-label="返回上一级" onclick="navBack()">'+clawIcon('chevLeft')+'<span>返回</span></button>';
   for (var k in root) {
     if (!root.hasOwnProperty(k)) continue;
     var n = root[k];
     var isCur = (k === _path[0]);
-    h += '<button class="tab'+(isCur?' active':'')+'" onclick="selectTab(\''+k+'\')"><ha-icon icon="'+nodeIcon(k)+'"></ha-icon><span>'+eh(n.title||k)+'</span></button>';
+    h += '<button class="tab'+(isCur?' active':'')+'" onclick="selectTab(\''+k+'\')" title="'+eh(n.title||k)+'">'+nodeIconHtml(k)+'<span>'+eh(n.title||k)+'</span></button>';
   }
   var tb = $('tabBar'); if (tb) tb.innerHTML = h;
   if (tb) tb.classList.toggle('has-back', _path.length > 1);
@@ -437,6 +581,12 @@ function stepIntroHtml(node) {
   var text = node.description || '';
   if (!text) return '';
   var lines = text.split('\n').map(function(l){return l.trim();}).filter(function(l){return l;});
+  // Some backend descriptions start with the page title in bold ("**硬边界规则**");
+  // the title is already rendered above, so drop a duplicate first line.
+  if (lines.length > 1) {
+    var first = lines[0].replace(/^\*\*/, '').replace(/\*\*$/, '').trim();
+    if (first === (node.title || '').trim()) lines.shift();
+  }
   var h = '<div class="step-intro"><div class="step-title">'+eh(node.title||'')+'</div><div class="step-desc">';
   for (var i=0;i<lines.length;i++) {
     var l = lines[i];
@@ -455,7 +605,14 @@ function stepIntroHtml(node) {
 // Inline description block (no title) — used inside group sub-cards / doc editor.
 function descHtml(node) {
   if (!node.description) return '';
-  return '<div class="step-desc" style="margin-bottom:14px">'+mdInline(node.description)+'</div>';
+  var desc = node.description;
+  // Drop a duplicated title line if the backend description starts with it.
+  var lines = desc.split('\n');
+  if (lines.length > 1) {
+    var first = lines[0].trim().replace(/^\*\*/, '').replace(/\*\*$/, '').trim();
+    if (first === (node.title || '').trim()) lines.shift();
+  }
+  return '<div class="step-desc" style="margin-bottom:14px">'+mdInline(lines.join('\n'))+'</div>';
 }
 function breadcrumbHtml() {
   if (_path.length <= 1) return '';
@@ -463,7 +620,7 @@ function breadcrumbHtml() {
   for (var i=0;i<_path.length;i++) {
     var n = nodeAtPath(_path.slice(0,i+1));
     var title = (n && n.title) || _path[i];
-    if (i>0) h += ' <ha-icon icon="mdi:chevron-right" class="cr-sep"></ha-icon> ';
+    if (i>0) h += clawIcon('chevRight', 'cr-sep');
     if (i < _path.length-1) h += '<a class="cr-link" onclick="gotoDepth('+i+')">'+eh(title)+'</a>';
     else h += '<span class="cr-cur">'+eh(title)+'</span>';
   }
@@ -534,7 +691,7 @@ function renderSections(node, o) {
   for (var i=0;i<secs.length;i++) {
     var s = secs[i];
     h += '<div class="sub">';
-    h += '<div class="sub-title open" onclick="this.parentElement.classList.toggle(\'collapsed\');this.classList.toggle(\'open\')"><ha-icon icon="'+nodeIcon(s.key)+'"></ha-icon><span>'+eh(s.title||s.key)+'</span><ha-icon icon="mdi:chevron-down" class="chev"></ha-icon></div>';
+    h += '<div class="sub-title open" onclick="this.parentElement.classList.toggle(\'collapsed\');this.classList.toggle(\'open\')">'+nodeIconHtml(s.key)+'<span>'+eh(s.title||s.key)+'</span>'+clawIcon('chevDown','chev')+'</div>';
     h += '<div class="sub-body">'+renderFields(s.fields, node.key, o)+'</div>';
     h += '</div>';
   }
@@ -564,11 +721,11 @@ function renderCurrentArea() {
     // user_mapping 已统一到「成员与权限」，渲染跳转卡片
     if (node.key === 'user_mapping') {
       h += stepIntroHtml(node);
-      h += '<div class="action-card" style="cursor:pointer;grid-column:1/-1" onclick="gotoMembersFromUserMapping()">'
-         + '<div class="ac-ic"><ha-icon icon="mdi:account-group"></ha-icon></div>'
+      h += '<div class="menu-list"><div class="action-card" onclick="gotoMembersFromUserMapping()">'
+         + '<div class="ac-ic">'+clawIcon('users')+'</div>'
          + '<div class="ac-tx"><div class="ac-t">前往成员与权限管理</div>'
          + '<div class="ac-d">用户关联已统一至「成员与权限」页面，点击前往完整管理（添加、删除、角色、区域、审批、白名单、审计）。</div></div>'
-         + '<ha-icon icon="mdi:chevron-right" style="margin-left:auto;color:var(--sec)"></ha-icon></div>';
+         + clawIcon('chevRight','ac-chev')+'</div></div>';
       gd.innerHTML = h;
       return;
     }
@@ -579,7 +736,7 @@ function renderCurrentArea() {
     for (var k in kids) {
       if (!kids.hasOwnProperty(k)) continue;
       var c = kids[k];
-      h += '<button type="button" class="action-card" onclick="selectSub(\''+k+'\')"><div class="ac-ic"><ha-icon icon="'+nodeIcon(k)+'"></ha-icon></div><div class="ac-tx"><div class="ac-t">'+eh(c.title||k)+'</div>'+(c.subtitle?'<div class="ac-d">'+eh(c.subtitle)+'</div>':'')+'</div><ha-icon icon="mdi:chevron-right" style="margin-left:auto;color:var(--sec)"></ha-icon></button>';
+      h += '<button type="button" class="action-card" onclick="selectSub(\''+k+'\')"><div class="ac-ic">'+nodeIconHtml(k)+'</div><div class="ac-tx"><div class="ac-t">'+eh(c.title||k)+'</div>'+(c.subtitle?'<div class="ac-d">'+eh(c.subtitle)+'</div>':'')+'</div>'+clawIcon('chevRight','ac-chev')+'</button>';
     }
     h += '</div>';
     gd.innerHTML = h;
@@ -610,7 +767,7 @@ function renderLeaf(node, o, preHtml) {
     gd.classList.remove('narrow');
     var ver = (_schema && _schema.claw_assistant_version) || '?';
     var on = $('sTxt') ? $('sTxt').textContent : '-';
-    h += '<div class="group-card open"><div class="gc-head"><div class="gc-ic"><ha-icon icon="mdi:information-outline"></ha-icon></div>'
+  h += '<div class="group-card open"><div class="gc-head"><div class="gc-ic"><ha-icon icon="mdi:information-outline"></ha-icon></div>'
       + '<div class="gc-tx"><div class="gc-t">面板信息</div><div class="gc-d">Claw Assistant 控制面板状态</div></div></div>'
       + '<div class="gc-body"><div style="display:flex;flex-wrap:wrap;gap:16px;padding:4px 0">'
       + '<div class="ov-item"><span class="ov-k">版本</span><span class="ov-v">v'+eh(ver)+'</span></div>'
@@ -646,7 +803,7 @@ function renderNodeInner(node, o) {
       if (!node.children.hasOwnProperty(k)) continue;
       var c = node.children[k];
       var onclick = (k.indexOf('um_')===0)?'gotoMembersFromUserMapping()':'selectSub(\''+k+'\')';
-      h += '<button type="button" class="action-card" onclick="'+onclick+'"><div class="ac-ic"><ha-icon icon="'+nodeIcon(k)+'"></ha-icon></div><div class="ac-tx"><div class="ac-t">'+eh(c.title||k)+'</div>'+(c.subtitle?'<div class="ac-d">'+eh(c.subtitle)+'</div>':'')+'</div><ha-icon icon="mdi:chevron-right" style="margin-left:auto;color:var(--sec)"></ha-icon></button>';
+      h += '<button type="button" class="action-card" onclick="'+onclick+'"><div class="ac-ic">'+nodeIconHtml(k)+'</div><div class="ac-tx"><div class="ac-t">'+eh(c.title||k)+'</div>'+(c.subtitle?'<div class="ac-d">'+eh(c.subtitle)+'</div>':'')+'</div>'+clawIcon('chevRight','ac-chev')+'</button>';
     }
     return pre + h + '</div>';
   }
@@ -663,7 +820,7 @@ function renderGroupPage(node, o) {
     if (!kids.hasOwnProperty(k)) continue;
     var c = kids[k];
     h += '<div class="group-card open">';
-    h += '<div class="gc-head" onclick="toggleGroupCard(this)"><div class="gc-ic"><ha-icon icon="'+nodeIcon(k)+'"></ha-icon></div><div class="gc-tx"><div class="gc-t">'+eh(c.title||k)+'</div>'+(c.subtitle?'<div class="gc-d">'+eh(c.subtitle)+'</div>':'')+'</div><ha-icon icon="mdi:chevron-down" class="gc-chev"></ha-icon></div>';
+    h += '<div class="gc-head" onclick="toggleGroupCard(this)"><div class="gc-ic">'+nodeIconHtml(k)+'</div><div class="gc-tx"><div class="gc-t">'+eh(c.title||k)+'</div>'+(c.subtitle?'<div class="gc-d">'+eh(c.subtitle)+'</div>':'')+'</div>'+clawIcon('chevDown','gc-chev')+'</div>';
     h += '<div class="gc-body">'+renderNodeInner(c, o)+'</div>';
     h += '</div>';
     first = false;
@@ -686,10 +843,10 @@ function renderConversationSettingsPage(node, o) {
     if (!kids.hasOwnProperty(k)) continue;
     var c = kids[k];
     h += '<div class="settings-section">';
-    h += '<div class="settings-section-title"><ha-icon icon="'+nodeIcon(k)+'"></ha-icon><span>'+eh(c.title||k)+'</span></div>';
+    h += '<div class="settings-section-title">'+nodeIconHtml(k)+'<span>'+eh(c.title||k)+'</span></div>';
     if (k === 'user_mapping') {
       // user_mapping is a navigation stub, not a field group.
-      h += '<button type="button" class="action-card" onclick="gotoMembersFromUserMapping()"><div class="ac-ic"><ha-icon icon="mdi:account-group"></ha-icon></div><div class="ac-tx"><div class="ac-t">前往成员与权限管理</div><div class="ac-d">用户关联已统一至成员与权限页面。</div></div><ha-icon icon="mdi:chevron-right" style="margin-left:auto;color:var(--sec)"></ha-icon></button>';
+      h += '<div class="menu-list"><button type="button" class="action-card" onclick="gotoMembersFromUserMapping()"><div class="ac-ic">'+clawIcon('users')+'</div><div class="ac-tx"><div class="ac-t">前往成员与权限管理</div><div class="ac-d">用户关联已统一至成员与权限页面。</div></div>'+clawIcon('chevRight','ac-chev')+'</button></div>';
     }
     else if (_schema.sections && _schema.sections[k]) h += renderSections(c, o);
     else h += renderFields(c.fields, k, o);
@@ -1376,8 +1533,9 @@ function saveBootstrap() {
 
 // ── 用户关联（已统一到成员与权限）──
 function gotoMembersFromUserMapping() {
-  // 导航到顶层「成员与权限」tab
-  _path = ['members'];
+  // 导航到「安全 → 成员与权限」（members 节点位于 group_security 下，不是顶层）
+  _path = ['group_security', 'members'];
+  rememberPath();
   renderTabs();
   renderCurrentArea();
 }
@@ -2048,99 +2206,6 @@ function removeMember(provider, extId, haUserId) {
     '删除',
     '取消'
   );
-}
-function renderAuditSection() {
-  var gd = $('cardGrid');
-  gd.innerHTML = '<div class="crumb"><a class="cr-link" onclick="renderMembersPage()">成员与权限</a> <ha-icon icon="mdi:chevron-right" class="cr-sep"></ha-icon> <span class="cr-cur">审计日志</span></div>'
-    + '<div class="toolbar">'
-    + '<div class="tb-search"><ha-icon icon="mdi:magnify" style="color:var(--sec)"></ha-icon>'
-    + '<input id="auditSearch" class="inp" placeholder="搜索工具名、用户或结果..." oninput="filterAuditList()" style="flex:1"></div>'
-    + '<div class="tb-actions"><button class="btn btn-tip" title="刷新" onclick="renderAuditSection()"><ha-icon icon="mdi:refresh"></ha-icon> 刷新</button></div></div>'
-    + '<div class="group-grid" id="auditBox"><div class="action-card" style="cursor:default;grid-column:1/-1"><div class="ac-ic"><ha-icon icon="mdi:loading"></ha-icon></div><div class="ac-tx"><div class="ac-t">加载中...</div></div></div></div>';
-  api({action:'list_audit', limit:100}).then(function(d){
-    var box = $('auditBox'); if (!box) return;
-    var entries = d.entries || [];
-    if (!entries.length) {
-      box.innerHTML = emptyStateHtml('mdi:clipboard-text-clock','暂无审计记录','所有策略决策（ALLOW/CONFIRM/DENY）都会记录在此。','刷新','renderAuditSection()');
-      return;
-    }
-    window._auditEntries = entries;
-    var h = '<div class="group-card"><div class="gc-head" onclick="toggleGroupCard(this)"><div class="gc-ic"><ha-icon icon="mdi:clipboard-text-clock"></ha-icon></div><div class="gc-tx"><div class="gc-t">最近 '+entries.length+' 条审计</div><div class="gc-d">append-only JSONL，含全部策略决策</div></div><ha-icon icon="mdi:chevron-down" class="gc-chev"></ha-icon></div><div class="gc-body">';
-    entries.forEach(function(e){
-      var ts = e.ts ? new Date(e.ts*1000).toLocaleString('zh-CN',{hour12:false}) : '';
-      var decision = e.decision || '';
-      var badge = decision==='ALLOW' ? 'RUNNING' : (decision==='DENY' ? 'FAILED' : 'STOPPED');
-      h += '<div style="display:flex;align-items:flex-start;gap:10px;padding:8px 0;border-bottom:1px solid var(--div)" data-audit-search="'+eh(e.tool||'').toLowerCase()+' '+eh(e.user_key||'').toLowerCase()+' '+eh(e.result||'').toLowerCase()+'">'
-        + '<div style="flex:1;min-width:0"><div style="font-size:.82rem"><span class="pbadge '+badge+'">'+eh(decision)+'</span> <b>'+eh(e.tool||'')+'</b> <span style="color:var(--sec)">R'+(e.risk==null?1:e.risk)+'</span></div>'
-        + '<div style="font-size:.72rem;color:var(--sec);word-break:break-all">'+eh(ts)+' · '+eh(e.user_key||'-')+(e.entity_id?' · '+eh(e.entity_id):'')+(e.approver?' · '+eh(e.approver):'')+'</div></div>'
-        + '<span style="font-size:.72rem;color:var(--sec);flex-shrink:0">'+eh(e.result||'')+'</span></div>';
-    });
-    h += '</div></div>';
-    box.innerHTML = h;
-    filterAuditList();
-  });
-}
-var _auditSearchTimer = null;
-function filterAuditList() {
-  if (_auditSearchTimer) clearTimeout(_auditSearchTimer);
-  _auditSearchTimer = setTimeout(function(){
-    var q = ($('auditSearch')||{}).value || '';
-    q = q.trim().toLowerCase();
-    var box = $('auditBox'); if (!box) return;
-    if (!q) {
-      box.querySelectorAll('[data-audit-search]').forEach(function(c){ c.style.display=''; });
-      return;
-    }
-    box.querySelectorAll('[data-audit-search]').forEach(function(item){
-      var key = item.getAttribute('data-audit-search') || '';
-      item.style.display = key.indexOf(q) >= 0 ? '' : 'none';
-    });
-  }, 250);
-}
-function renderWhitelistSection() {
-  var gd = $('cardGrid');
-  gd.innerHTML = '<div class="crumb"><a class="cr-link" onclick="renderMembersPage()">成员与权限</a> <ha-icon icon="mdi:chevron-right" class="cr-sep"></ha-icon> <span class="cr-cur">信任白名单</span></div>'
-    + '<div class="toolbar">'
-    + '<div class="tb-search"><ha-icon icon="mdi:magnify" style="color:var(--sec)"></ha-icon>'
-    + '<input id="wlSearch" class="inp" placeholder="搜索用户 key、工具或实体..." oninput="filterWhitelist()" style="flex:1"></div>'
-    + '<div class="tb-actions"><button class="btn btn-pri btn-tip" title="添加白名单" onclick="openWhitelistModal()"><ha-icon icon="mdi:plus"></ha-icon> 添加白名单</button></div></div>'
-    + '<div class="group-grid" id="wlBox"><div class="action-card" style="cursor:default;grid-column:1/-1"><div class="ac-ic"><ha-icon icon="mdi:loading"></ha-icon></div><div class="ac-tx"><div class="ac-t">加载中...</div></div></div></div>';
-  api({action:'list_whitelist'}).then(function(d){
-    var box = $('wlBox'); if (!box) return;
-    var entries = d.entries || [];
-    if (!entries.length) {
-      box.innerHTML = emptyStateHtml('mdi:shield-check','暂无白名单','白名单命中的 user+action 将直接 ALLOW，跳过 R2 确认。','添加白名单','openWhitelistModal()');
-      return;
-    }
-    window._wlEntries = entries;
-    var h = '<div class="group-card"><div class="gc-head" onclick="toggleGroupCard(this)"><div class="gc-ic"><ha-icon icon="mdi:shield-check"></ha-icon></div><div class="gc-tx"><div class="gc-t">白名单（'+entries.length+' 条）</div><div class="gc-d">user + action 命中即放行</div></div><ha-icon icon="mdi:chevron-down" class="gc-chev"></ha-icon></div><div class="gc-body">';
-    entries.forEach(function(e){
-      var target = e.entity_id ? ('entity='+e.entity_id) : (e.area ? ('area='+e.area) : '*');
-      h += '<div style="display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--div)" data-wl-search="'+eh(e.user_key||'').toLowerCase()+' '+eh(e.action||'').toLowerCase()+' '+eh(target).toLowerCase()+'">'
-        + '<div style="flex:1;min-width:0"><div style="font-size:.82rem"><b>'+eh(e.user_key||'')+'</b> → <b>'+eh(e.action||'')+'</b> <span style="color:var(--sec)">'+eh(target)+'</span></div></div>'
-        + '<button class="btn btn-tip danger-ghost" style="padding:4px 10px" title="删除" onclick="removeWhitelistEntry(\''+eh(e.user_key||'')+'\',\''+eh(e.action||'')+'\',\''+eh(e.entity_id||'')+'\',\''+eh(e.area||'')+'\')"><ha-icon icon="mdi:delete"></ha-icon></button></div>';
-    });
-    h += '</div></div>';
-    box.innerHTML = h;
-    filterWhitelist();
-  });
-}
-var _wlSearchTimer = null;
-function filterWhitelist() {
-  if (_wlSearchTimer) clearTimeout(_wlSearchTimer);
-  _wlSearchTimer = setTimeout(function(){
-    var q = ($('wlSearch')||{}).value || '';
-    q = q.trim().toLowerCase();
-    var box = $('wlBox'); if (!box) return;
-    if (!q) {
-      box.querySelectorAll('[data-wl-search]').forEach(function(c){ c.style.display=''; });
-      return;
-    }
-    box.querySelectorAll('[data-wl-search]').forEach(function(item){
-      var key = item.getAttribute('data-wl-search') || '';
-      item.style.display = key.indexOf(q) >= 0 ? '' : 'none';
-    });
-  }, 250);
 }
 function openWhitelistModal() {
   var body = '<div class="fields" style="border:none;box-shadow:none;padding:0">'
@@ -3040,6 +3105,10 @@ window.addEventListener('pagehide', function(){
   }
 });
 function init() {
+  // Self-drawn SVG icons: rewrite any <ha-icon> (undefined custom element in
+  // this iframe) into inline SVG, and keep watching for templates that render
+  // icons after load (skill list, modals, …).
+  startIconObserver();
   // C3H3-AI ux-fix: this panel authenticates via the parent HA app's
   // same-origin callApi (no token is embedded in the page for security).
   // When opened directly (no parent HA), show a clear hint instead of a
@@ -3066,7 +3135,7 @@ function init() {
     refreshNow();
   }).catch(function(){ refreshNow(); });
 }
-init();
+  init();
 setInterval(refreshNow, 30000);
 setInterval(updateClock, 1000);
 updateClock();

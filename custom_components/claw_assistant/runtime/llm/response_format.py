@@ -999,6 +999,18 @@ def apply_agent_response_format(
         plain["speech"] = ""
         return result
 
+    # C3H3-AI ux-fix: voice replies are spoken aloud. Never prepend
+    # "(Model) 回复:" in a voice pipeline — that would be read out by TTS.
+    # Text/panel conversations still honor conversation_mode.
+    try:
+        from ..core.state import get_conversation_status
+        _is_voice = bool(get_conversation_status(hass).get("is_voice_pipeline"))
+    except Exception:
+        _is_voice = False
+    if _is_voice:
+        plain["speech"] = response_text
+        return result
+
     if conversation_mode == CONVERSATION_MODE_NO_NAME:
         plain["speech"] = response_text
         return result

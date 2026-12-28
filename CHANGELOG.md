@@ -1,5 +1,21 @@
 # Changelog
 
+## [9.7.0] - 2026-12-28
+
+### 改进
+- **控制面板全面重设计**：
+  - 图标不再依赖 Home Assistant 的 `<ha-icon>`（该元素在面板 iframe 内未注册，全部渲染成 0×0 空方块）——改用自绘内联 SVG 图标集，运行时自动把业务模板里残留的 `<ha-icon>` 转成 SVG。
+  - 桌面端改为「左侧 196px 分组导航 + 右侧内容区」；移动端改为底部 6-tab 导航。去除原先标签栉挤成 2 行 3 列的布局。
+  - 全局面包屑与「返回」键（带文字）；进入子页后可按级跳回。
+  - 一套设计令牌（背景/表面/文字/描边/主色/圆角/间距），亮暗主题只切换 root class，去掉两套重复覆盖。
+  - 修复桌面布局 header 被 `flex-wrap` 拉成 218px 高的问题（改用 CSS grid）。
+  - 修复资源缓存导致升级后旧 CSS 仍生效（资源版本号对齐版本）。
+  - 页面标题去重（描述首行与标题重复时不再显示两遍）。
+  - 「前往成员与权限」跳转路径修正为 `group_security/members`；删除无入口的硬编码面包屑死代码（`renderAuditSection` / `renderWhitelistSection`）。
+- **语音回复不再念出「(Model) 回复:」「(Model) 总结:」前缀**：语音管道（is_voice_pipeline）下跳过回复标签/前缀，文本/面板对话仍按 conversation_mode 带名字。
+- **语音回复强制先查 HA 实时数据**：庞大数据（天气/传感器/设备状态）必须先调 HA 工具（GetLiveContext / ListEntities / EntityQuery）再回答。
+
+
 所有重要改动都会记录在这个文件里。格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循 [语义化版本](https://semver.org/lang/zh-CN/)。
 
 ## [9.6.10] - 2026-12-22

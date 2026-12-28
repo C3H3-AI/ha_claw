@@ -4,20 +4,26 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Claw Assistant Control</title>
-<link rel="stylesheet" href="/api/claw_assistant/www/claw.css?v=9.6.10-theme8">
+<link rel="stylesheet" href="/api/claw_assistant/www/claw.css?v=9.6.11">
 </head>
 <body>
 <div class="cp">
   <div class="hdr">
-    <div class="logo-badge"><img src="/local/claw_icon.png" style="width:24px;height:24px;object-fit:contain"></div>
-    <span style="font-size:1rem;font-weight:700;color:var(--txt)">Claw Assistant</span>
+    <div class="logo-badge" aria-hidden="true">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 9.8a4.6 4.6 0 0 1 3.2-4.4 4.2 4.2 0 0 1 7.6 0A4.6 4.6 0 0 1 19 9.8v3.2a4.6 4.6 0 0 1-4.6 4.6H9.6A4.6 4.6 0 0 1 5 13z"/><path d="M7.8 12.4h.01M16.2 12.4h.01"/><path d="M12.4 15.8c.9 0 1.5-.5 1.8-1.1"/><path d="M9.4 9.6c1-1.4 2.6-2.2 4.4-2.2 1.4 0 2.6.4 3.4 1.1"/></svg>
+    </div>
+    <span class="hdr-title">Claw Assistant</span>
     <div class="si">
       <div class="dd">
-        <button class="mini-btn si-ref" title="主题设置" onclick="event.stopPropagation();toggleThemeMenu()" id="themeBtn"><ha-icon id="themeIcon" icon="mdi:theme-light-dark"></ha-icon><span id="themeLabel">自动</span><ha-icon icon="mdi:chevron-down" style="margin-left:2px;--mdc-icon-size:14px;color:var(--sec)"></ha-icon></button>
+        <button class="mini-btn si-ref dd-btn" title="主题设置" onclick="event.stopPropagation();toggleThemeMenu()" id="themeBtn">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5v17" /><path d="M12 3.5a8.5 8.5 0 0 1 0 17z" fill="currentColor" stroke="none"/></svg>
+          <span id="themeLabel">自动</span>
+          <svg class="dd-caret" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6.5 9.5 5.5 5.5 5.5-5.5"/></svg>
+        </button>
         <div class="dd-menu" id="themeMenu">
-          <div class="dd-item active" data-theme="auto" onclick="setTheme('auto')"><ha-icon icon="mdi:theme-light-dark"></ha-icon><span>跟随系统</span></div>
-          <div class="dd-item" data-theme="light" onclick="setTheme('light')"><ha-icon icon="mdi:weather-sunny"></ha-icon><span>亮色</span></div>
-          <div class="dd-item" data-theme="dark" onclick="setTheme('dark')"><ha-icon icon="mdi:moon-waning-crescent"></ha-icon><span>暗色</span></div>
+          <div class="dd-item active" data-theme="auto" onclick="setTheme('auto')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17z" fill="currentColor" stroke="none"/></svg><span>跟随系统</span></div>
+          <div class="dd-item" data-theme="light" onclick="setTheme('light')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M18.7 5.3l-1.4 1.4M6.7 17.3l-1.4 1.4"/></svg><span>亮色</span></div>
+          <div class="dd-item" data-theme="dark" onclick="setTheme('dark')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/></svg><span>暗色</span></div>
           <div class="dd-sep"></div>
           <div class="dd-h">主色调</div>
           <div class="swatches" id="colorSwatches">
@@ -42,18 +48,27 @@
       </div>
       <span class="si-pill" id="sPill"><span class="si-dot"></span><span id="sTxt">连接中...</span></span>
       <span class="si-clock" id="sClock">--:--:--</span>
-      <button class="mini-btn si-ref" onclick="refreshNow()" title="刷新数据" aria-label="刷新数据"><ha-icon icon="mdi:refresh"></ha-icon><span>刷新</span></button>
+      <button class="mini-btn si-ref dd-btn" onclick="refreshNow()" title="刷新数据" aria-label="刷新数据">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14.3-4.9L4 8"/><path d="M4 4v4h4"/><path d="M4 13a8 8 0 0 0 14.3 4.9L20 16"/><path d="M20 20v-4h-4"/></svg>
+        <span>刷新</span>
+      </button>
     </div>
   </div>
   <div class="tabs" id="tabBar"></div>
   <div class="cnt">
     <div class="form" id="cardGrid">
-      <div style="text-align:center;padding:40px;color:var(--sec)">正在加载数据...</div>
+      <div style="grid-column:1/-1;text-align:center;padding:48px 20px;color:var(--sec)">正在加载数据...</div>
     </div>
   </div>
   <div class="bot collapsed" id="botBar">
-    <button type="button" class="bot-toggle" onclick="toggleBotBar()" title="展开/收起状态栏"><ha-icon icon="mdi:chevron-up"></ha-icon><span>状态</span></button>
-    <div class="bot-summary"><ha-icon icon="mdi:information-outline"></ha-icon><span id="botSummary">Claw Assistant</span></div>
+    <button type="button" class="bot-toggle" onclick="toggleBotBar()" title="展开/收起状态栏" aria-label="展开/收起状态栏">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6.5 14.5 5.5-5.5 5.5 5.5"/></svg>
+      <span>状态</span>
+    </button>
+    <div class="bot-summary">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 10.5v5"/><path d="M12 7.6h.01"/></svg>
+      <span id="botSummary">Claw Assistant</span>
+    </div>
     <div class="ov">
       <div class="ov-item"><span class="ov-k">首要AI</span><span class="ov-v" id="svPa">-</span></div>
       <div class="ov-item"><span class="ov-k">后备AI</span><span class="ov-v" id="svFa">-</span></div>
@@ -64,15 +79,15 @@
       <div class="ov-item"><span class="ov-k">关联</span><span class="ov-v" id="svUm">-</span></div>
     </div>
     <div class="fi">
-      <button class="mini-btn" onclick="reloadConversation()"><ha-icon icon="mdi:refresh"></ha-icon><span>重载对话</span></button>
-      <div class="fi-item"><ha-icon icon="mdi:clock"></ha-icon><span id="btTime">-</span></div>
-      <div class="fi-item"><ha-icon icon="mdi:information"></ha-icon><span id="btVer">v<span id="caVersion">?</span></span></div>
+      <button class="mini-btn" onclick="reloadConversation()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14.3-4.9L4 8"/><path d="M4 4v4h4"/><path d="M4 13a8 8 0 0 0 14.3 4.9L20 16"/><path d="M20 20v-4h-4"/></svg><span>重载对话</span></button>
+      <div class="fi-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg><span id="btTime">-</span></div>
+      <div class="fi-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 10.5v5"/><path d="M12 7.6h.01"/></svg><span id="btVer">v<span id="caVersion">?</span></span></div>
     </div>
   </div>
 </div>
 <div id="toast" class="toast" style="opacity:0"></div>
 <div id="modal"></div>
 <script>/* C3H3-AI ux-refactor: TOKEN INJECTION ANCHOR — do not remove; backend replaces the first <script> */</script>
-<script src="/api/claw_assistant/www/claw-app.js?v=9.6.10-theme8"></script>
+<script src="/api/claw_assistant/www/claw-app.js?v=9.6.11"></script>
 </body>
 </html>

@@ -1,4 +1,4 @@
-{
+﻿{
   "domain": "claw_assistant",
   "name": "Claw Assistant",
   "after_dependencies": [
@@ -32,5 +32,5 @@
     "voluptuous-serialize>=2.6.0"
   ],
   "single_config_entry": false,
-  "version": "9.6.10"
+  "version": "9.7.0"
 }

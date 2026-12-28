@@ -1437,7 +1437,13 @@ def _install_recognize_intent_hook(hass) -> None:
                     "Avoid media tags, URLs, file paths, and long numbers. "
                     "Paraphrase instead. "
                     "If the answer is complex, give a brief spoken summary and suggest "
-                    "the user check the Home Assistant dashboard for details."
+                    "the user check the Home Assistant dashboard for details. "
+                    "IMPORTANT: for real-time data (weather, sensors, device states, "
+                    "calendars, energy, etc.) ALWAYS call the Home Assistant tools "
+                    "(GetLiveContext / ListEntities / EntityQuery) BEFORE answering. "
+                    "Never claim the data is missing or unavailable without checking "
+                    "the tools first — the user is speaking, not reading a dashboard, "
+                    "so they cannot see exposed entities themselves."
                 )
                 if conversation_extra_system_prompt:
                     conversation_extra_system_prompt = conversation_extra_system_prompt + "\n\n" + voice_hint
