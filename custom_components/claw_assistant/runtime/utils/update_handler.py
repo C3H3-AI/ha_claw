@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+from pathlib import Path
 from datetime import timedelta
 from typing import Any
 
@@ -29,6 +30,19 @@ _API_COMMITS_PROXIED = f"{GH_PROXY}{_API_COMMITS}"
 
 CHECK_INTERVAL = timedelta(hours=2)
 _UNSUB_KEY = "claw_assistant_update_handler_unsub"
+_MANIFEST_PATH = Path(__file__).resolve().parents[2] / "manifest.json"
+
+
+def _manifest_installed_version() -> str | None:
+    """本集成已装版本以 manifest.json 为准，避免 HACS 记录滞后造成假更新提示。"""
+    try:
+        import json
+        data = json.loads(_MANIFEST_PATH.read_text(encoding="utf-8-sig"))
+        ver = data.get("version")
+        return str(ver).lstrip("v") if ver else None
+    except Exception as exc:  # noqa: BLE001
+        LOGGER.debug("read manifest version failed: %s", exc)
+        return None
 _PROXY_PATCHED_KEY = "_claw_hacs_proxy_patched"
 _PROXY_ORIGINAL_KEY = "_claw_hacs_original_download"
 
@@ -255,16 +269,19 @@ async def async_check_update(hass: HomeAssistant, _=None) -> None:
         LOGGER.debug("Could not determine upstream version")
         return
 
-    installed = getattr(repo, "display_installed_version", None)
+    installed = _manifest_installed_version()
+    if installed is None:
+        installed = getattr(repo, "display_installed_version", None)
     if installed is None:
         installed = getattr(getattr(repo, "data", None), "installed_version", "?")
-
+    installed_cmp = str(installed).lstrip("v")
+    upstream_cmp = str(upstream).lstrip("v")
     LOGGER.debug(
         "Upstream: tag=%s sha=%s installed=%s",
         tag, sha[:8] if sha else None, installed,
     )
 
-    if str(installed) == str(upstream):
+    if installed_cmp == upstream_cmp:
         _dismiss_update_notification(hass)
         return
 
