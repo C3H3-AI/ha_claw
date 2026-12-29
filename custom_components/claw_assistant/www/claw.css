@@ -1,4 +1,4 @@
-﻿/* C3H3-AI panel redesign — shell, tokens, navigation, cards.
+/* C3H3-AI panel redesign — shell, tokens, navigation, cards.
    Theme: ONE set of root variables; light/dark switch only toggles root class
    (html.ha-dark / .ha-light / data-ha-theme). No duplicated dark override blocks.
    HA-injected vars (--primary-*, --card-*, ...) stay available for child
