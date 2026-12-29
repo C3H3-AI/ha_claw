@@ -134,6 +134,28 @@ def _inject_proxy(hacs: Any) -> bool:
     return True
 
 
+def _sync_hacs_installed_version(hacs: Any, repo: Any, manifest_version: str) -> None:
+    """HACS 记录滞后于 manifest 时同步之，消除 update 实体的假可用更新。"""
+    data = getattr(repo, "data", None)
+    if data is None:
+        return
+    current = getattr(data, "installed_version", None)
+    if current and str(current).lstrip("v") == str(manifest_version).lstrip("v"):
+        return
+    try:
+        data.installed_version = str(manifest_version)
+        if hasattr(repo, "display_installed_version"):
+            try:
+                repo.display_installed_version = str(manifest_version)
+            except Exception:
+                pass
+        if hasattr(hacs, "async_dispatch"):
+            hacs.async_dispatch("hacs_dispatch_repository", {})
+        LOGGER.info("Synced HACS installed_version %s -> %s", current, manifest_version)
+    except Exception as exc:  # noqa: BLE001
+        LOGGER.debug("Failed to sync HACS installed_version: %s", exc)
+
+
 def _notify_hacs_update(hacs: Any, repo: Any, upstream_version: str) -> None:
     installed = None
     try:
@@ -270,6 +292,8 @@ async def async_check_update(hass: HomeAssistant, _=None) -> None:
         return
 
     installed = _manifest_installed_version()
+    if installed is not None:
+        _sync_hacs_installed_version(hacs, repo, installed)
     if installed is None:
         installed = getattr(repo, "display_installed_version", None)
     if installed is None:
