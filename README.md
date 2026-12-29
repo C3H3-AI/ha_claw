@@ -1,28 +1,52 @@
-# ha_claw（自维护 fork）
+# ha_claw（C3H3-AI 独立自维护版）
 
-> ⚠️ 这是 `ha-china/ha_claw` 的自用 fork，**运行在生产 HA（192.168.3.3）上**。
-> 上游维护者与我们的开发路线已分叉（PR #14/#15/#16 被关闭，#16 被 revert），
-> **不再向上游提 PR** —— 所有改动先落在本仓库 main，再部署到生产。
+> **本仓库是独立维护的 Claw Assistant，不再跟随 `ha-china/ha_claw` 上游。**
+> 运行在生产 HA **192.168.3.3**（`/config/custom_components/claw_assistant/`）。
+>
+> 历史背景：最初源于 `ha-china/ha_claw`，因上游于 2026-08-20 通过
+> [PR #19](https://github.com/ha-china/ha_claw/pull/19) 将 G1–G7 功能线整体 revert 回 9.2.0，
+> 且 PR #14/#15/#16 被关闭，开发路线彻底分叉。自 v9.4 起本仓库独立演进，
+> **不再向上游提 PR、不合并上游分支**（`git merge upstream/master` 会删除 G1–G7 功能）。
 
-## 与上游的差异（自维护补丁）
+## 当前版本与状态
 
-| 补丁 | 说明 |
+| 项 | 值 |
 |---|---|
-| update_handler hass 防护 | `async_check_update` 入口校验首参，防止定时回调签名误用导致每 2h 一次 AttributeError |
-| user_mapping G5 扩展 | 成员元数据：role(owner/member)、allowed_areas、label、created_at |
+| 当前版本 | **9.7.0**（manifest.json 无 UTF-8 BOM，HA 2026.12 要求）|
+| 部署环境 | 生产 HA 192.168.3.3，与仓库 main 同步 |
+| 更新源 | `C3H3-AI/ha_claw` releases / HACS 自定义仓库 |
+| 集尘相关 | 扫地机基站集尘模式与错误播报已修复并安装于 HA 侧 |
+
+## 自维护补丁与功能线（相对原上游）
+
+| 补丁 / 功能线 | 说明 |
+|---|---|
+| G1 硬边界规则层 | `rules_store` + prompt 注入 + 规则面板 |
+| G2/G3 定时任务与被动学习 | 定时任务面板 + 确认流 |
+| G4/G6 记忆分离 | 个人/空间记忆分离 + 动态审计页 |
+| G5 成员权限与分级确认 | PolicyGate 三态 + approval/audit + `role/allowed_areas/label/created_at` |
+| G7 用户管理与对话历史 | 统一入口 + 配置化（成员可读化、objective、历史保留时长） |
+| `/menu` 飞书命令菜单 | 交互式命令菜单卡片 |
+| update_handler hass 防护 | `async_check_update` 入口校验首参，避免定时回调每 2h 一次 AttributeError |
 | persona 内存缓存 | 消除每轮对话的同步 markdown 读（事件循环阻塞） |
 | __init__ 前端静态资源 | HomeAssistantView 注册 dashboard 静态文件 |
+| v9.7.0 面板重设计 | 内联 SVG 图标、双栏/底部导航、面包屑、语音回复去前缀 + 强制查实时数据 |
 
 ## 部署方式
 
-生产机 `/config/custom_components/claw_assistant/` 直接与本仓库 main 同步
-（2026-09-21 校验：216 文件完全一致）。
+生产机 `/config/custom_components/claw_assistant/` 直接与本仓库 main 同步。
+**manifest.json 必须无 UTF-8 BOM**（HA 2026.12 会拒绝带 BOM 的 manifest）。
 
 ## 更新流程
 
 1. 在生产机修改代码 → `ast.parse` 语法验证
 2. 打包对比本仓库 main → 差异文件逐个提交
 3. HA 里重载集成生效
+4. **版本一致性检查**：`update.claw_assistant` 的 `installed_version` 取自 HACS repo 的
+   `display_installed_version` / `data.installed_version`（见 `runtime/utils/update_handler.py`），
+   **不读 manifest.json**。若 manifest 已升但 HACS 记录滞后，会出现"假可用更新"
+   （如 installed=v9.6.10 / latest=v9.7.0）。此时需同步 HACS 版本记录或重载集成，
+   不要仅以 manifest 判断。
 
 ---
 
@@ -298,19 +322,18 @@ No. After removing the integration, all Hooks automatically revert and HA return
 ---
 
 ## Source Code & Feedback
-- **Fork Maintainer**: [@C3H3-AI](https://github.com/C3H3-AI) · 上游作者 [@knoop7](https://github.com/knoop7)
+- **Maintainer**: [@C3H3-AI](https://github.com/C3H3-AI)（独立自维护，原上游 [@knoop7](https://github.com/knoop7) 仅作历史致谢）
 
 ---
 
-## Fork 维护说明（C3H3-AI/ha_claw）
+## 维护说明（C3H3-AI/ha_claw）
 
-本仓库是 [ha-china/ha_claw](https://github.com/ha-china/ha_claw) 的 fork，承载 **v9.4 / v9.5（G1–G6）功能线**：
+本仓库是 **独立自维护版本**，承载 v9.4 起的 G1–G7 功能线与后续全部改进（含 v9.7.0 面板重设计）。
+与 `ha-china/ha_claw` 的关系仅为历史起源：**上游已 revert 该功能线并回退至 9.2.0，本仓库是唯一延续**。
 
-- G1 硬边界规则层（rules_store + prompt 注入 + 规则面板）
-- G2/G3 定时任务面板 + 被动学习确认流
-- G4/G6 个人/空间记忆分离 + 动态审计页
-- G5 成员权限与分级确认（PolicyGate 三态 + approval/audit + 成员面板）
-- G7 用户管理统一入口 + 对话历史配置化（成员名称可读化、任务 objective、历史保留时长可调）
-- `/menu` 飞书交互式命令菜单卡片
-
-> ⚠️ **重要**：上游已于 2026-08-20 通过 [PR #19](https://github.com/ha-china/ha_claw/pull/19) 将上述功能的承载提交（PR #16）整体 revert，上游版本回退至 9.2.0。**本 fork 是该功能线的唯一延续**——请勿直接 `git merge upstream/master`，会把上述功能全部删除。后续只从上游 cherry-pick 独立 bugfix，且需逐个确认不触碰 G1–G7 相关文件（`runtime/storage/rules_store.py`、`approval_store.py`、`audit_store.py`、`authorization.py`、`pending_insights.py`、`heartbeat_ticker.py` 等）。
+- ⚠️ **禁止 `git merge upstream/master`** —— 会删除 G1–G7 及后续自维护改动。
+- 不再向上游提 PR；所有改动先落本仓库 main，再同步生产 HA 192.168.3.3。
+- 若确需参考上游独立 bugfix，只能 cherry-pick 并逐个确认不触碰：
+  `runtime/storage/rules_store.py`、`approval_store.py`、`audit_store.py`、
+  `authorization.py`、`pending_insights.py`、`heartbeat_ticker.py` 等 G1–G7 文件。
+- 版本与 HACS 同步见上文「更新流程」第 4 条。
